@@ -125,6 +125,10 @@ class Yard:
                 at, _, b = q[1:].partition("="); at = tuple(map(int, at.split(","))); start.pop(at, None)
                 if q[0] == "+": start[at] = b
             s(*(f"setblock {x + q[0]} {G + q[1]} {z + q[2]} {b}" for q, b in sorted(start.items(), key=late_last)), "(2 s)")
+            for q in filter(None, os.environ.get("LACKS", "").split(";")):  # and what one of them had used up, Runner=dirt,cobblestone
+                n, _, of = q.partition("="); s(*(f"clear {n} {b}" for b in of.split(",")))
+            for q in filter(None, os.environ.get("AT", "").split(";")):  # and who stood where, Runner=13,15,11
+                n, _, at = q.partition("="); at = tuple(map(int, at.split(","))); s(f"tp {n} {x + at[0]}.5 {G + at[1]} {z + at[2]}.5", "(0.5 s)")
         far = (x - 8, 60, z - 8, x + w + 7, G + h + 5, z + l + 7); before = self.gs[0].dump(*far); p = control(self.lab, s, None, "--plans", self.plans); p.type(f"wait bots {self.a.bots} 60"); p.wait(f"{self.a.bots}|bots", 40); time.sleep(3); marks = [len(g.ticks()) for g in self.gs]; chat = [g.mark() for g in self.gs]
         p.type(f"build {name}.schem {x} {G} {z} {'all' if crew == self.a.bots else ','.join(names)}"); t = time.monotonic(); n0 = len(p.lines); needs = 0; at, still, stood, over, stages = {}, collections.defaultdict(list), [], None, []
         while time.monotonic() - t < self.a.limit + 5:  # every second where each is, and what the controller has him do
