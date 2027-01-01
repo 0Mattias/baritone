@@ -1940,6 +1940,34 @@ public class SwarmGroundTest {
     }
 
     /**
+     * High up in a tower without a door lay some steps, and as they were inside it put nothing down outside to get up there
+     */
+    @Test
+    public void climbsOutsideToAClosedRoom() {
+        for (final boolean hasDoor : new boolean[]{false, true}) {
+            final BlockState[][][] tower = new BlockState[7][7][12];
+            for (int x = 0; x < 7; x++) {
+                for (int z = 0; z < 7; z++) {
+                    final int off = Math.max(Math.abs(x - 3), Math.abs(z - 3));
+                    for (int y = 0; y < 12; y++) {
+                        final boolean isThere = (off == 2 && !(hasDoor && x == 1 && z == 3 && y > 0 && y < 3)) || off < 2 && (y == 0 || y == 11);
+                        tower[x][z][y] = (isThere ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                        this.yard.put(5 + x, 64 + y, 5 + z, isThere ? Blocks.OAK_PLANKS : Blocks.AIR);
+                    }
+                }
+            }
+            this.yard.file("tower" + hasDoor + ".schem", tower);
+            this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 32));
+            this.yard.put(8, 74, 8, Blocks.DIRT);
+            this.yard.stand(3, 64, 4);
+            this.start(SwarmTask.build("a", "tower" + hasDoor + ".schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 78, 14), null, List.of()));
+            this.builderTick(false);
+            final BuilderProcess.BuilderCalculationContext context = this.builder.new BuilderCalculationContext();
+            assertEquals("door " + hasDoor, hasDoor, context.costOfPlacingAt(5, 71, 8, Blocks.AIR.defaultBlockState()) > 150);
+        }
+    }
+
+    /**
      * It had climbed up in a closed tower, came out through the wall and closed that behind it, with its steps still in there
      */
     @Test
