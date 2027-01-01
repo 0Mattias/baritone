@@ -4668,8 +4668,8 @@ public class BuilderTickTest {
         Method holds = BuilderProcess.class.getDeclaredMethod("hasNothingToHoldIt", BuilderProcess.BuilderCalculationContext.class, BlockPos.class, BlockState.class);
         holds.setAccessible(true);
         set(settings.allowPlace, true);
-        BlockState carpet = Blocks.WHITE_CARPET.defaultBlockState();
-        player.getInventory().setItem(0, new ItemStack(Items.WHITE_CARPET, 64));
+        BlockState carpet = Blocks.CARPET.white().defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.CARPET.white(), 64));
         put(4, 64, 4, Blocks.WATER);
         put(4, 65, 4, Blocks.AIR);
         standAt(4, 64, 7);
