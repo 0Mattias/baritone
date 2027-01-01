@@ -18,6 +18,7 @@
 package baritone.process;
 
 import baritone.Baritone;
+import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.goals.GoalComposite;
@@ -349,7 +350,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Set<BetterBlockPos> noWayDown = new HashSet<>(); // that he found no way to when it was their turn
     private boolean digsToSteps; // as there's no way to any of them without going through what's built
     private int stepsToGo;
+    private final Set<BlockPos> endsShort = new HashSet<>(); // where ways to them ended that don't get there, since there were fewer of them
+    private IPath wayShort; // that he's on, if it doesn't get there
+    private Set<BetterBlockPos> wayShortTo = Collections.emptySet();
     private int fewestToGo; // so far
+    private int stoodAt = Integer.MAX_VALUE; // how high, before he jumped. with what depends on that he'd turn round in the middle of each jump, and never get up
     private final Set<BlockPos> beenTakingDown = new HashSet<>();
     private int ticksNowhereNew; // where to go to depends on where he stands, and between two blocks he went to and fro
     private static final int MAX_TICKS_NOWHERE_NEW = 200; // half a minute without any fewer, and whoever gave him that part takes it away
@@ -628,6 +633,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         noWayDown.clear();
         digsToSteps = false;
         stepsToGo = 0;
+        endsShort.clear();
+        wayShort = null;
         fewestToGo = Integer.MAX_VALUE;
         baritone.getPathingControlManager().orderGiven(this);
         this.name = name;
@@ -2393,6 +2400,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         ticksWithoutPath = paused || baritone.getPathingBehavior().getCurrent() != null ? 0 : ticksWithoutPath + 1;
         boolean onlyWalked = part && takesFootingDown; // that found no way says nothing about the others
+        noteWaysThatEndShort(onlyWalked);
+        stoodAt = standsStill() ? ctx.playerFeet().y : Math.min(stoodAt, ctx.playerFeet().y);
         if (fencesWait && (calcFailed && !onlyWalked || ticksWithoutPath > TICKS_TO_GO_ON)) {
             fencesFromAnywhere = true;
             calcFailed = false;
@@ -4530,6 +4539,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (steps.size() < stepsToGo && !goesBackAndForth) {
             digsToSteps = false; // from here there may be a way
         }
+        if (steps.size() < stepsToGo) {
+            endsShort.clear();
+        }
         stepsToGo = steps.size();
         notesFewest(stepsToGo);
         if (!digsToSteps && (goesBackAndForth || noWayDown.containsAll(steps))) {
@@ -4544,6 +4556,24 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         nowDown = some.stream().filter(pos -> pos.y > top - STEPS_AT_ONCE).collect(Collectors.toSet());
         laterDown = new HashSet<>(steps);
         laterDown.removeAll(nowDown);
+    }
+
+    /**
+     * When there's no way to them, the search gives one to where it got nearest, and from there it may be a way to others
+     * that ends where he came from. Between the two he went to and fro for minutes, so the second time at the same end
+     * counts as none
+     */
+    private void noteWaysThatEndShort(boolean onlyWalked) {
+        IPathExecutor current = baritone.getPathingBehavior().getCurrent();
+        IPath way = current == null ? null : current.getPath();
+        if (wayShort != null && way == null && !endsShort.add(wayShort.getDest())) {
+            noWayDown.addAll(wayShortTo);
+        }
+        if (way != wayShort) {
+            boolean isShort = way != null && !onlyWalked && !nowDown.isEmpty() && !way.getGoal().isInGoal(way.getDest());
+            wayShort = isShort ? way : null;
+            wayShortTo = isShort ? nowDown : Collections.emptySet();
+        }
     }
 
     private void notesFewest(int steps) {
@@ -5396,7 +5426,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (keepsSteps) { // beside a step that stays we'd stand and do nothing
             toBreakAt.keySet().removeAll(steps);
             if (!mayBreakKept && !onlyCloses) { // nor go down for what we came up on, to put it there again for the next one
-                toBreakAt.keySet().removeIf(pos -> pos.y < feet.y && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
+                toBreakAt.keySet().removeIf(pos -> pos.y < stoodAt && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
             }
             return new JankyGoalComposite(new GoalComposite(toPlace.toArray(new Goal[0])), new GoalComposite(toBreakAt.values().toArray(new Goal[0])));
         }
