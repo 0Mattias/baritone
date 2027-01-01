@@ -117,6 +117,11 @@ public final class TestWorld implements IPlayerContext {
 
         // the rest would look at more of the player than there is
         @Override
+        public float getSpeed() {
+            return 0.1F;
+        }
+
+        @Override
         public float getDestroySpeed(BlockState state) {
             return digSpeed;
         }
