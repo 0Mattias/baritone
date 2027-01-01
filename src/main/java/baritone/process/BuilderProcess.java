@@ -399,6 +399,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean againAfterThisPath; // then it's to leave the others alone again
     private boolean mayBreakKept; // see ISchematic.isKept. only while there is no way to get on without
     private int noWayAround; // how often that was
+    private boolean goesStraight; // see GoalStraight
     private boolean noWayEvenSo; // to what's still to be placed
     private int finished;
     private List<BlockState> approxPlaceable = Collections.emptyList(); // nothing we know of before the first tick
@@ -700,6 +701,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.numRepeats = 0;
         this.mayBreakKept = false;
         this.noWayAround = 0;
+        this.goesStraight = false;
         this.finished = 0;
         this.hopeless = new Long2ObjectOpenHashMap<>();
         this.attempts.clear();
@@ -2439,6 +2441,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 && rooms.isShutIn(player.getBlockX(), Mth.floor(player.getY() + 0.1251), player.getBlockZ()));
         ticksLeftOpen = isSomebodyInThere ? ticksLeftOpen + 1 : 0;
         leavesAWayOut = isSomebodyInThere && ticksLeftOpen < MAX_TICKS_LEFT_OPEN;
+        if (calcFailed && tidies && !goesStraight && !mayBreakKept && !onlyWalked) {
+            logDebug("Looks for a way again, straight for it");
+            goesStraight = true;
+            calcFailed = false;
+        }
         noWayEvenSo = mayBreakKept && (calcFailed && !onlyWalked || noWayEvenSo);
         if (calcFailed && !mayBreakKept && !onlyWalked && !(part && baritone.getSwarmProcess().jumpsDownFirst())) {
             logDebug("Found no way that leaves everything else as it is");
@@ -2447,7 +2454,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         onlyNewLayer = false;
         lookAfterFurnaces();
-        return onTick(calcFailed, isSafeToCancel, 0);
+        PathingCommand command = onTick(calcFailed, isSafeToCancel, 0);
+        if (command == null || command.goal == null) {
+            goesStraight = false;
+            return command;
+        }
+        if (!goesStraight && !(tidies && takesFootingDown && climbsToFooting)) {
+            return command;
+        }
+        Goal straight = new GoalStraight(command.goal);
+        return command instanceof PathingCommandContext ? new PathingCommandContext(straight, command.commandType, ((PathingCommandContext) command).desiredCalcContext) : new PathingCommand(straight, command.commandType);
     }
 
     /**
@@ -5725,6 +5741,50 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         @Override
         public String toString() {
             return "Outside{" + goal + "}";
+        }
+    }
+
+    /**
+     * From the ground to the tip of a tower the search looked at half of the castle and a million places, and was out of time. What each
+     * block up costs isn't known to a goal. Like this it's no longer the cheapest way, but it's found
+     */
+    private static final class GoalStraight implements Goal {
+
+        private static final double WEIGHT = 3;
+        private final Goal goal;
+
+        private GoalStraight(Goal goal) {
+            this.goal = goal;
+        }
+
+        @Override
+        public boolean isInGoal(int x, int y, int z) {
+            return goal.isInGoal(x, y, z);
+        }
+
+        @Override
+        public double heuristic(int x, int y, int z) {
+            return WEIGHT * goal.heuristic(x, y, z);
+        }
+
+        @Override
+        public double heuristic() {
+            return WEIGHT * goal.heuristic();
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof GoalStraight && goal.equals(((GoalStraight) o).goal);
+        }
+
+        @Override
+        public int hashCode() {
+            return goal.hashCode() * 31 + 11;
+        }
+
+        @Override
+        public String toString() {
+            return "Straight{" + goal + "}";
         }
     }
 
