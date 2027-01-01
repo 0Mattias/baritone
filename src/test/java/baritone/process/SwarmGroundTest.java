@@ -2918,6 +2918,43 @@ public class SwarmGroundTest {
     }
 
     /**
+     * At a castle two of them stood in a tower room without a door for four minutes. Their own steps were somewhere else, and all
+     * around them was for the others to clear up, so they couldn't dig there
+     */
+    @Test
+    public void digsItselfOutWhereOthersAreAtWorkOnlyWhenItIsShutInThere() {
+        final BlockState[][][] tower = new BlockState[5][5][6];
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                for (int y = 0; y < 6; y++) {
+                    final boolean isThere = x == 0 || z == 0 || x == 4 || z == 4 || y == 0 || y == 5;
+                    tower[x][z][y] = (isThere ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                    if (isThere) {
+                        this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("tower.schem", tower);
+        this.yard.inventory.setItem(0, new ItemStack(Items.DIRT, 5));
+        this.yard.put(12, 64, 7, Blocks.DIRT);
+        this.yard.stand(7, 65, 7);
+        final SwarmTask task = SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 78, 14), null,
+                List.of(new SwarmBox(5, 64, 5, 9, 69, 9), new SwarmBox(2, 64, 12, 14, 78, 14)), false, List.<int[]>of(new int[]{12, 64, 7}));
+        this.start(task);
+        this.builderTick(false);
+        assertTrue("that's for the others", new CalculationContext(this.yard.baritone).isPossiblyProtected(9, 65, 7));
+        TestBaritone.set(BuilderProcess.class, this.builder, "noWayForPart", true);
+        assertFalse("it looks once more", this.ground.look(task).noWay);
+        final CalculationContext shutIn = new CalculationContext(this.yard.baritone);
+        assertFalse(shutIn.isPossiblyProtected(9, 65, 7));
+        assertTrue("not where it isn't", shutIn.isPossiblyProtected(7, 65, 13));
+        this.yard.stand(11, 64, 7);
+        this.ground.look(task);
+        assertTrue("outside it leaves that alone again", new CalculationContext(this.yard.baritone).isPossiblyProtected(9, 65, 7));
+    }
+
+    /**
      * The same for one that clears up: it had taken its last step away somewhere else, and stood on one that hung there
      */
     @Test
