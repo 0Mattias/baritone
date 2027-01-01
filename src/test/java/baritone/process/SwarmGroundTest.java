@@ -24,13 +24,16 @@ import baritone.utils.BlockStateInterface;
 import baritone.utils.schematic.StaticSchematic;
 import baritone.Baritone;
 import baritone.TestBaritone;
+import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.behavior.InventoryBehavior;
+import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.path.PathExecutor;
 import baritone.process.swarm.SwarmBox;
 import baritone.process.swarm.SwarmTask;
 import baritone.process.swarm.SwarmWork;
@@ -59,6 +62,7 @@ import org.junit.After;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -1692,13 +1696,20 @@ public class SwarmGroundTest {
             this.builderTick(false);
             this.builderTick(false);
         }
-        for (int times = 0; times < 4; times++) {
+        final PathExecutor up = TestBaritone.allocate(PathExecutor.class);
+        TestBaritone.set(PathExecutor.class, up, "path", Proxy.newProxyInstance(IPath.class.getClassLoader(), new Class<?>[]{IPath.class}, (proxy, method, args) -> List.of()));
+        TestBaritone.set(PathingBehavior.class, this.yard.baritone.getPathingBehavior(), "current", up);
+        for (int times = 0; times < 6; times++) { // all that while he goes up there
             this.yard.put(10, 66, 6, times % 2 == 0 ? Blocks.DIRT : Blocks.AIR);
             this.builderTick(false);
             this.builderTick(false);
         }
         TestBaritone.set(BuilderProcess.class, this.builder, "mayBreakKept", false);
-        assertTrue("no way up there any more", this.builder.new BuilderCalculationContext().costOfPlacingAt(10, 67, 6, Blocks.AIR.defaultBlockState()) < COST_INF);
+        assertTrue("stops halfway", this.builder.new BuilderCalculationContext().costOfPlacingAt(10, 67, 6, Blocks.AIR.defaultBlockState()) < COST_INF);
+        TestBaritone.set(PathingBehavior.class, this.yard.baritone.getPathingBehavior(), "current", null);
+        this.builderTick(false);
+        TestBaritone.set(BuilderProcess.class, this.builder, "mayBreakKept", false);
+        assertEquals("the same again", COST_INF, this.builder.new BuilderCalculationContext().costOfPlacingAt(10, 67, 6, Blocks.AIR.defaultBlockState()), 0);
     }
 
     /**
