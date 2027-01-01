@@ -8000,7 +8000,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         // with what was climbed on still in there he closed the wall from outside, and then opened it again for that
         private Set<Long> roomsToClear() {
             if (roomsToClear == null) {
-                roomsToClear = rooms.roomsWith(incorrectPositions.stream().filter(pos -> !outOfReach.contains(pos) && !onItsWay.contains(pos) && isThrowawayInTheWay(bsi.get0(pos), getSchematic(pos.x, pos.y, pos.z, bsi.get0(pos)))));
+                roomsToClear = rooms.roomsWith(incorrectPositions.stream().filter(pos -> !outOfReach.contains(pos) && !onItsWay.contains(pos) && !partOf.isOutOfTheWalls(pos.x, pos.y, pos.z) && isThrowawayInTheWay(bsi.get0(pos), getSchematic(pos.x, pos.y, pos.z, bsi.get0(pos)))));
             }
             return roomsToClear;
         }

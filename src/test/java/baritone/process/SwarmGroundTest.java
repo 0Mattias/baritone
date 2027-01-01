@@ -1596,6 +1596,38 @@ public class SwarmGroundTest {
     }
 
     /**
+     * One step lay open under the tip of a tower. Close by he saw that and left the wall below it open for it, went to the
+     * other tower for a step in there, forgot about the first one on the way, came back to close the wall, and so on
+     */
+    @Test
+    public void closesTheWallBelowAStepThatLiesOpen() {
+        final BlockState[][][] tower = new BlockState[5][5][10];
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                for (int y = 0; y < 10; y++) {
+                    final boolean isMiddle = x == 2 && z == 2;
+                    final boolean isWall = y < 8 && (x == 0 || x == 4 || z == 0 || z == 4 || y == 0 || y == 4) || y == 7 && !isMiddle || y == 9 && isMiddle;
+                    tower[x][z][y] = (isWall ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                    this.yard.put(5 + x, 64 + y, 5 + z, tower[x][z][y].getBlock());
+                }
+            }
+        }
+        this.yard.file("tower.schem", tower);
+        this.yard.put(7, 72, 7, Blocks.DIRT); // under the tip
+        this.yard.put(7, 65, 7, Blocks.DIRT); // down in there
+        this.yard.put(9, 70, 7, Blocks.AIR);
+        this.yard.inventory.setItem(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.setItem(1, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.stand(13, 64, 7);
+        this.start(SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 76, 12), null, List.of()));
+        PathingCommand command = null;
+        for (int i = 0; i < 4; i++) {
+            command = this.builderTick(false);
+        }
+        assertTrue(command.goal + "", command.goal.toString().contains("x=9,y=70,z=7"));
+    }
+
+    /**
      * Four of them at a keep went down after each part for what they had left standing there, and dug their way up again through
      * its walls
      */
