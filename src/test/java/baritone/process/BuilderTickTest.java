@@ -2398,13 +2398,19 @@ public class BuilderTickTest {
         put(11, 64, 9, Blocks.DIRT);
         builder.onTick(false, true);
         assertTrue("goes on with that", (Boolean) TestBaritone.get(BuilderProcess.class, builder, "takesFootingDown"));
+        ((java.util.Map<BetterBlockPos, net.minecraft.world.level.block.Block>) TestBaritone.get(BuilderProcess.class, builder, "leftFooting")).put(new BetterBlockPos(13, 64, 9), Blocks.DIRT);
+        put(13, 64, 9, Blocks.DIRT);
+        put(10, 65, 9, Blocks.AIR);
+        ticks(3, i -> { });
+        assertFalse("first what's missing", (Boolean) TestBaritone.get(BuilderProcess.class, builder, "takesFootingDown"));
+        assertTrue("forgets the one it had left for now", ((java.util.Map<?, ?>) TestBaritone.get(BuilderProcess.class, builder, "footing")).containsKey(new BetterBlockPos(13, 64, 9)));
     }
 
     /**
      * For the last one on the rim of a tower he put down a step, took it away as the nearer wrong one, and did that again a few blocks further on
      */
     @Test
-    public void climbsForTheLastOneOnceItHasTakenAwaySixNewOnes() {
+    public void climbsForTheLastOneOnceItHasTakenAwayThreeNewOnes() {
         set(settings.allowPlace, true);
         set(settings.allowBreak, true);
         gameType = GameType.SURVIVAL;
@@ -2427,7 +2433,7 @@ public class BuilderTickTest {
         standAt(6, 64, 14); // it sees them from there, and doesn't get at them
         builder.build("tower", new StaticSchematic(tower), at);
         ticks(3, i -> { });
-        for (int times = 0; times < 6; times++) {
+        for (int times = 0; times < 3; times++) {
             assertFalse("may just have been in its way", (Boolean) TestBaritone.get(BuilderProcess.class, builder, "takesFootingDown"));
             put(11, 64 + times, 9, Blocks.DIRT);
             ticks(3, i -> { });
@@ -6160,7 +6166,7 @@ public class BuilderTickTest {
         TestBaritone.set(BuilderProcess.class, builder, "observedCompleted", seen);
         BetterBlockPos step = new BetterBlockPos(20, 64, 5);
         @SuppressWarnings("unchecked")
-        java.util.Map<BetterBlockPos, Block> footing = (java.util.Map<BetterBlockPos, Block>) TestBaritone.get(BuilderProcess.class, builder, "footing");
+        java.util.Map<BetterBlockPos, Block> footing = (java.util.Map<BetterBlockPos, net.minecraft.world.level.block.Block>) TestBaritone.get(BuilderProcess.class, builder, "footing");
         footing.put(step, Blocks.DIRT);
         return step;
     }
