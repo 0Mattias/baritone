@@ -308,3 +308,10 @@ i53.1.21.10 54d55cdad50f0fd9d76c93d9bd6198e1c18ff9c9 1.21.10 claude/fork-next-38
 i53.1.21.11 e63c556252a76320278b13bbab64baf47f3b9c60 1.21.11 claude/fork-next-38-1.21.11
 i53.26.1 8e18e18249c5c49eb0debf3a882c4b649fb7814d 26.1.2 claude/fork-next-38-26.1
 i53.26.2 5a13c9122e05f55388d697d1c3265a2c3c81ae9c 26.2 claude/fork-next-38-26.2
+j37 2ac066c7269d5887946302363fcab039648a10e4 claude/second-look-37: group 37 with the fresh reader's fifteen mends
+j37.1.21.5 9d3265077acd4307f0440f177be46aac2b182a29 1.21.5 claude/second-look-37-1.21.5: group 37 with the fresh reader's fifteen mends
+j37.1.21.8 4e8d8da11b97fd6032a20254ed9cb6e2e7ac75f4 1.21.8 claude/second-look-37-1.21.8: group 37 with the fresh reader's fifteen mends
+j37.1.21.10 a8827c65a86158cb79dc780fbd9fa7e3aca0b849 1.21.10 claude/second-look-37-1.21.10: group 37 with the fresh reader's fifteen mends
+j37.1.21.11 cdc318b006aa38a265637cb3eb9c93d003be8383 1.21.11 claude/second-look-37-1.21.11: group 37 with the fresh reader's fifteen mends
+j37.26.1 f2cf1ebc127056322dd6528dffd07676546a4e04 26.1.2 claude/second-look-37-26.1: group 37 with the fresh reader's fifteen mends
+j37.26.2 7ef4dd0ebf606b4ae042ab829d90497bb94f4562 26.2 claude/second-look-37-26.2: group 37 with the fresh reader's fifteen mends

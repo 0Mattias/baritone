@@ -93,7 +93,7 @@ class Yard:
 
     def __init__(self, lab, a):
         self.lab, self.a, self.names, self.spot = lab, a, ALL[:a.bots], 0
-        s = self.s = lab.server("flat", props={"level-type": "minecraft\\:flat", "generator-settings": FLAT, "generate-structures": "false", "difficulty": "peaceful", "view-distance": 6, "simulation-distance": 6}, heap="2G").start(); s(*RULES, f"setworldspawn 0 {G} 0")
+        s = self.s = lab.server("flat", props={"level-type": "minecraft\\:flat", "generator-settings": FLAT, "generate-structures": "false", "difficulty": "peaceful", "view-distance": 6, "simulation-distance": 6}, heap="2G").start(); s(*RULES, f"setworldspawn 0 {G} 0", "gamerule commandModificationBlockLimit 1000000")  # the yard of a castle and a keep together is more than 32768 blocks
         self.plans = lab.work / "plans"; self.plans.mkdir(parents=True, exist_ok=True); self.gs = []
         if a.small: Game.size = (320, 240); OPTIONS["maxFps"] = "30"
         for n in self.names:
