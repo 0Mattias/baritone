@@ -343,7 +343,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Set<BetterBlockPos> noWayDown = new HashSet<>(); // that he found no way to when it was their turn
     private boolean digsToSteps; // as there's no way to any of them without going through what's built
     private int stepsToGo;
-    private boolean leavesSteps; // that he could only get to like that. they go at the end
     private static final int STEPS_AT_ONCE = 3; // so many layers of them
     // that was only what we've broken on the way to something else, like to a step in the room below. if that were no reason
     // to go on, we'd turn round, close it, and break it again
@@ -534,13 +533,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * For the part that it's at now. At a keep they dug holes into its floors after each part, for one step that stood below
-     */
-    void leaveSteps(boolean leave) {
-        leavesSteps = leave;
-    }
-
-    /**
      * Forgets the part, if it has one
      */
     void dropPart() {
@@ -600,7 +592,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         noWayDown.clear();
         digsToSteps = false;
         stepsToGo = 0;
-        leavesSteps = false;
         baritone.getPathingControlManager().orderGiven(this);
         this.name = name;
         this.dimension = null;
@@ -4450,8 +4441,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         stepsToGo = steps.size();
         if (!digsToSteps && noWayDown.containsAll(steps)) {
-            digsToSteps = !leavesSteps;
-            noWayForPart |= leavesSteps;
+            digsToSteps = true;
             noWayDown.clear();
         }
         List<BetterBlockPos> some = steps.stream().filter(pos -> !noWayDown.contains(pos)).collect(Collectors.toList());
