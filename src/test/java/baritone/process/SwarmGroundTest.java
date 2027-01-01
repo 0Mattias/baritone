@@ -1580,6 +1580,44 @@ public class SwarmGroundTest {
     }
 
     /**
+     * To the last step high up it put down one to climb on, took that for the nearest one to take away, and so on. At a castle
+     * three of four went on like that until time was up
+     */
+    @Test
+    public void leavesTheStepToAnotherOneForNow() {
+        this.yard.set(this.yard.settings.distanceTrim, true);
+        this.fill(LEFT);
+        final BlockPos last = new BlockPos(1, 80, 1);
+        final BlockPos first = new BlockPos(1, 64, 5);
+        final BlockState[][][] high = new BlockState[4][4][20];
+        for (final BlockState[][] slice : high) {
+            for (final BlockState[] column : slice) {
+                Arrays.fill(column, Blocks.AIR.defaultBlockState());
+                Arrays.fill(column, 0, 3, Blocks.OAK_PLANKS.defaultBlockState());
+            }
+        }
+        high[3][3][19] = Blocks.OAK_PLANKS.defaultBlockState();
+        this.yard.file("high.schem", high);
+        this.yard.put(last.getX(), last.getY(), last.getZ(), Blocks.DIRT);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 64));
+        this.yard.stand(1, 64, 10);
+        final SwarmTask part = SwarmTask.build("w", "high.schem", CORNER, new SwarmBox(0, 64, 0, 1, 86, 6), null, List.of(new SwarmBox(2, 64, 0, 3, 86, 6)));
+        this.start(part);
+        this.ground.isPlacing(last, new ItemStack(Items.DIRT));
+        PathingCommand command = null;
+        for (int time = 0; time < 3; time++) {
+            for (final Block block : new Block[]{Blocks.AIR, Blocks.DIRT}) {
+                this.yard.put(first.getX(), first.getY(), first.getZ(), block);
+                this.ground.isPlacing(first, new ItemStack(Items.DIRT));
+                for (int tick = 0; tick < 3; tick++) {
+                    command = this.builderTick(false);
+                }
+            }
+        }
+        assertTrue("only to the one that it has just put there: " + command.goal, command.goal.toString().contains("y=80"));
+    }
+
+    /**
      * The first one gets the whole building before the others have any of it. It went on like one that is alone
      */
     @Test
