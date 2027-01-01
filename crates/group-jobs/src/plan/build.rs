@@ -625,7 +625,7 @@ impl Job for Build {
                 let mut act = h.act.clone();
                 if let Act::Build { off, .. } = &mut act && let Some((keeps, _)) = h.part.and_then(|i| self.parts[i].zone.as_ref()) { *off = keeps.clone(); }
                 // What two of them have climbed on can be anywhere, so nobody is kept out of anything then.
-                if let Act::Build { off, leave, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.parts[i].zone.is_some() || self.alone(&self.parts[i])) { *leave = self.round == 0 && self.site.want.len() > LARGE; *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
+                if let Act::Build { off, leave, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.parts[i].zone.is_some() || self.alone(&self.parts[i])) { *leave = self.site.want.len() > LARGE; *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
                 acts.insert(id.clone(), (h.task, act));
             }
         }
