@@ -415,7 +415,7 @@ impl Job for Build {
     fn area(&self) -> Area { self.site.area }
     fn ground(&self) -> Option<Area> { Some(self.site.area) }
     fn big(&self) -> bool { self.site.want.len() > LARGE }
-    fn soon(&self) -> bool { self.round == 0 && self.site.want.len() > LARGE && self.parts.iter().any(|p| p.by.is_none() && p.need.as_ref().is_none_or(|n| !n.is_empty() || p.only.is_some() && p.extra > 0)) }
+    fn soon(&self) -> bool { self.round == 0 && self.site.want.len() > LARGE && self.parts.iter().any(|p| p.by.is_none() && p.need.as_ref().is_none_or(|n| !n.is_empty() || p.only.is_some() && p.extra > 0 && p.tries < TRIES)) }
 
     fn plan(&mut self, desk: &mut Desk, crew: &[String]) -> Plan {
         self.crew = crew.iter().cloned().collect();
