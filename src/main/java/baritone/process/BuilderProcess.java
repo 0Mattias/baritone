@@ -358,6 +358,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Set<BetterBlockPos> wayShortTo = Collections.emptySet();
     private int fewestToGo; // so far
     private int stoodAt = Integer.MAX_VALUE; // how high, before he jumped. with what depends on that he'd turn round in the middle of each jump, and never get up
+    private final Map<String, Integer> turnedRoundTo = new HashMap<>(); // where it was, and what it wanted from there on, see seesItThrough
+    private Goal wantedLast;
+    private Goal seesThrough;
+    private int seesThroughFor;
+    private Set<BetterBlockPos> turnedRoundWith = Collections.emptySet(); // what was wrong then
+    private static final int TURNS_ROUND_TOO_OFTEN = 3;
+    private static final int TICKS_TO_GO_THROUGH = 200;
     private final Set<BetterBlockPos> closesUpThere = new HashSet<>(); // holes that have been further up than it stood
     private final Set<BlockPos> beenTakingDown = new HashSet<>();
     private int ticksNowhereNew; // where to go to depends on where he stands, and between two blocks he went to and fro
@@ -777,6 +784,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         digsFor.clear();
         undone.clear();
         closesUpThere.clear();
+        turnedRoundTo.clear();
+        seesThrough = null;
         bent.clear();
         bentNow.clear();
         unturned.clear();
@@ -3082,6 +3091,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (goal.isInGoal(feet.x, feet.y, feet.z) && isOnLadder()) {
             baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
         }
+        goal = seesItThrough(goal, feet);
         checkPretending(bcc, feet, toBreak.isPresent() || toPlace.isPresent() || goal.isInGoal(feet.x, feet.y, feet.z));
         if (!nowDown.isEmpty() && !digsToSteps) {
             LongOpenHashSet mayGo = new LongOpenHashSet();
@@ -4729,6 +4739,38 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             wayShort = isShort ? way : null;
             wayShortTo = isShort ? nowDown : Collections.emptySet();
         }
+    }
+
+    /**
+     * What to do next depends on where it stands. Whenever that was something else in the middle of a jump it turned round, up
+     * and down the same step for six minutes, until its time was up and somebody else did the same. So when it's at the same
+     * spot for the third time and wants the same as then, with nothing done in between, it goes there, whatever it wants on the way
+     */
+    private Goal seesItThrough(Goal goal, BetterBlockPos feet) {
+        if (!part || !tidies) {
+            return goal;
+        }
+        if (!turnedRoundWith.equals(incorrectPositions)) {
+            turnedRoundWith = new HashSet<>(incorrectPositions);
+            turnedRoundTo.clear();
+            seesThrough = null;
+        }
+        if (seesThrough != null) {
+            if (++seesThroughFor <= TICKS_TO_GO_THROUGH && !seesThrough.isInGoal(feet.x, feet.y, feet.z)) {
+                return seesThrough;
+            }
+            seesThrough = null;
+            turnedRoundTo.clear();
+        }
+        if (!goal.equals(wantedLast)) {
+            wantedLast = goal;
+            if (turnedRoundTo.merge(feet + " " + goal, 1, Integer::sum) == TURNS_ROUND_TOO_OFTEN) {
+                logDebug("It was here before, and wanted the same. So it goes there now");
+                seesThrough = goal;
+                seesThroughFor = 0;
+            }
+        }
+        return goal;
     }
 
     private void notesFewest(int steps) {
