@@ -7790,6 +7790,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     if (wouldLieDown(this, new BlockPos(x, y, z), sch) || facesSomewhere(sch) && laidWrong.contains(BetterBlockPos.longHash(x, y, z)) || !mayBreakKept && closesWater(this, x, y, z) || waitsForAGap(this, new BetterBlockPos(x, y, z))) {
                         return COST_INF;
                     }
+                    if (isLeftBelow(x, y - 1, z)) { // he walked over the foot of a tower, and dug his way to it from below
+                        return placeIncorrectCost;
+                    }
                     return 0; // thats right we gonna make it FREE to place a block where it should go in a structure
                     // no place block penalty at all 😎
                     // i'm such an idiot that i just tried to copy and paste the epic gamer moment emoji too
@@ -7811,6 +7814,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return COST_INF;
                 }
             }
+        }
+
+        private boolean isLeftBelow(int x, int y, int z) {
+            BlockState there = bsi.get0(x, y, z);
+            BlockState wanted = there.getBlock() instanceof AirBlock ? getSchematic(x, y, z, there) : null;
+            return wanted != null && !(wanted.getBlock() instanceof AirBlock) && canPlaceSame(wanted) && holdsUs(wanted);
         }
 
         private double costOfOneMore(int x, int y, int z) {
