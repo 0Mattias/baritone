@@ -341,6 +341,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int NEAR_A_STEP = 2;
     private static final int COMES_BACK_WHEN_PLACING = 5;
     private static final double COMES_BACK_COST = 100;
+    private static final double COMES_BACK_TO_CLOSE = 10; // together with the step itself still less than a block of the wall
     private static final int COMES_BACK_FOR_EVER = 3;
     private boolean stepsWait = true; // until there's no way to those
     private boolean someStepsWait;
@@ -5628,7 +5629,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         goFirst = keepsSteps ? Collections.emptyList() : toBreakAt.keySet().stream().filter(pos -> changed.getOrDefault(pos, 0) < CHANGED_TOO_OFTEN && !onItsWay.contains(pos)).collect(Collectors.toList());
         goesFromTheTop(bcc, keepsSteps ? Collections.emptySet() : onItsWay.isEmpty() || onItsWay.containsAll(toBreakAt.keySet()) ? toBreakAt.keySet()
                 : toBreakAt.keySet().stream().filter(pos -> !onItsWay.contains(pos)).collect(Collectors.toSet()));
-        bcc.opensForSteps = part && tidies && digsToSteps && !comesBack.isEmpty();
+        bcc.opensForSteps = part && tidies && digsToSteps && !comesBack.isEmpty() && !keepsSteps;
+        bcc.closesUp = part && tidies && keepsSteps;
         someStepsWait = toBreakAt.keySet().removeIf(pos -> waitsForOneAbove(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
         onlyToBreak = keepsSteps ? Collections.emptyList() : new ArrayList<>(toBreakAt.values());
         if (keepsSteps) { // beside a step that stays we'd stand and do nothing
@@ -8041,6 +8043,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final boolean isPart = part;
         private final boolean leavesARoom; // with nothing left to do in there. what it climbed on to get out at the top would stay
         private final boolean keepsOffTheWalls; // not when it has to break into all of those rooms, up in a tower that's from outside
+        private boolean closesUp; // whoever clears up, while there's a hole to close
         private boolean opensForSteps; // over the wall he goes back and forth for what he has climbed it on, on both sides
         private final boolean staysInside; // the rooms come first, and then what stands outside from the ground
         private final double placeIncorrectCost;
@@ -8231,7 +8234,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             int times = comesBack.get(BetterBlockPos.longHash(x, y, z));
             double again = (keepsOffTheWalls || part && leavesSteps) && partOf.isHighOutside(x, y, z) ? keepsOffTheWalls ? HIGH_OUTSIDE_AT_THE_END : HIGH_OUTSIDE : 0;
             again += opensForSteps ? COMES_BACK_COST : 0; // also where there hasn't been one yet, or he goes on along the wall with it
-            return times >= COMES_BACK_FOR_EVER && !mayBreakKept ? COST_INF : times * COMES_BACK_COST + again;
+            // in a tower it had climbed so often for the last hole that the way up through the wall was cheaper than one more step in the room, and that
+            // left the next hole, for two minutes
+            return times >= COMES_BACK_FOR_EVER && !mayBreakKept ? COST_INF : times * (closesUp ? COMES_BACK_TO_CLOSE : COMES_BACK_COST) + again;
         }
 
         /**
