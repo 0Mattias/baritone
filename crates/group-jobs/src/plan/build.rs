@@ -527,8 +527,8 @@ impl Build {
         let extra = self.parts.iter().map(|p| p.extra).max().unwrap_or(0);
         let who = self.parts.iter().filter_map(|p| p.only.clone()).filter(|b| self.near(desk, b)).max_by_key(|b| desk.bots[b].at().y);
         // One that doesn't say where they are takes its own away itself. What lies around counts as extra too, and everybody counts
-        // all the dirt inside.
-        let (Some(who), true) = (who, !self.steps.is_empty() && self.steps.len() as u32 >= extra / 2) else { return };
+        // all the dirt inside. At a hall one had died and left fifty things lying there, so the others took turns with their own steps.
+        let (Some(who), true) = (who, self.steps.len() >= 2 * ENOUGH_STEPS || !self.steps.is_empty() && self.steps.len() as u32 >= extra / 2) else { return };
         self.let_go(desk);
         self.keeper = None;
         let mut near: Vec<String> = self.parts.iter().filter_map(|p| p.only.clone()).filter(|o| self.near(desk, o)).collect();
@@ -1149,6 +1149,24 @@ mod tests {
         let levels = b.levels(desk, &ids);
         assert!(levels.len() > 1);
         for (p, _) in b.piles() { assert_eq!(levels.iter().filter(|l| l.2.iter().any(|s| p.has(*s))).count(), 1, "{p:?}"); }
+    }
+    /// At a hall one had died and left fifty things lying there. They count as extra, so nobody shared, and one took all the steps away alone.
+    #[test]
+    fn what_lies_around_keeps_nobody_from_sharing() {
+        let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
+        y.warm_up();
+        let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
+        let a = s.area;
+        let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
+        let (m, nobody) = (&mut y.boss, BTreeSet::new());
+        let desk = &mut Desk { called: &nobody, now: 1000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
+        b.climbed = ids.iter().cloned().collect();
+        assert!(b.sweep(desk));
+        for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 90, None); }
+        b.gathers = true;
+        b.steps = [(1, 1), (a.max.x - a.min.x - 1, 1), (1, a.max.z - a.min.z - 1), (a.max.x - a.min.x - 1, a.max.z - a.min.z - 1)].into_iter().flat_map(|(x, z)| (0..6).map(move |y| Pos { x: a.min.x + x, y: a.min.y + y, z: a.min.z + z })).collect();
+        b.plan(desk, &ids);
+        assert!(b.parts.iter().filter(|p| p.zone.is_some()).count() > 1, "{}", b.parts.len());
     }
     /// At a castle two of four had nothing to do, and the other two took more than half an hour.
     #[test]
