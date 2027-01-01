@@ -26,6 +26,7 @@ import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
+import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.pathing.movement.IMovement;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -34,12 +35,15 @@ import baritone.api.utils.input.Input;
 import baritone.behavior.InventoryBehavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.Movement;
+import baritone.pathing.movement.Moves;
 import baritone.pathing.movement.movements.MovementPillar;
 import baritone.pathing.path.PathExecutor;
 import baritone.process.swarm.SwarmBox;
 import baritone.process.swarm.SwarmTask;
 import baritone.process.swarm.SwarmWork;
 import baritone.utils.PathingCommandContext;
+import baritone.utils.pathing.MutableMoveResult;
 import baritone.utils.schematic.StaticSchematic;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -1877,6 +1881,42 @@ public class SwarmGroundTest {
         this.builderTick(false);
         goal = this.builderTick(false).goal.toString();
         assertTrue(goal, goal.contains("x=8,y=73,z=11"));
+    }
+
+    /**
+     * Up in a tower it had closed the floor above its last steps. To stand beside the top one of those it dug into that floor again,
+     * one block after the other
+     */
+    @Test
+    public void dropsThroughItsOwnStep() {
+        final BlockState[][][] hut = new BlockState[7][7][12];
+        for (final BlockState[][] row : hut) {
+            for (final BlockState[] column : row) {
+                Arrays.fill(column, Blocks.AIR.defaultBlockState());
+            }
+        }
+        hut[0][0][0] = Blocks.OAK_PLANKS.defaultBlockState();
+        this.yard.put(5, 64, 5, Blocks.OAK_PLANKS);
+        this.yard.file("hut.schem", hut);
+        this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 5));
+        this.yard.put(8, 72, 8, Blocks.DIRT);
+        this.yard.put(8, 70, 8, Blocks.DIRT);
+        this.yard.stand(3, 64, 3);
+        this.start(SwarmTask.build("a", "hut.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 78, 14), null, List.of()));
+        final CalculationContext context = this.walkTo();
+        final MutableMoveResult down = new MutableMoveResult();
+        Moves.DOWNWARD.apply(context, 8, 73, 8, down);
+        assertEquals(71, down.y);
+        assertTrue(down.cost < ActionCosts.COST_INF);
+        assertEquals(new BlockPos(8, 72, 8), ((BetterBlockPos[]) TestBaritone.get(Movement.class, Moves.DOWNWARD.apply0(context, new BetterBlockPos(8, 73, 8)), "positionsToBreak"))[0]);
+        down.reset();
+        Moves.DOWNWARD.apply(context, 8, 71, 8, down);
+        assertTrue("too far down", down.cost >= ActionCosts.COST_INF);
+        this.yard.put(10, 72, 10, Blocks.DIRT);
+        this.yard.put(10, 70, 10, Blocks.DIRT);
+        down.reset();
+        Moves.DOWNWARD.apply(context, 10, 73, 10, down);
+        assertTrue("not one of its steps", down.cost >= ActionCosts.COST_INF);
     }
 
     /**
