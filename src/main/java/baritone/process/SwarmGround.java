@@ -21,6 +21,7 @@ import baritone.Baritone;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.goals.GoalComposite;
+import baritone.api.pathing.path.IPathExecutor;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.schematic.IStaticSchematic;
 import baritone.api.schematic.format.ISchematicFormat;
@@ -30,6 +31,7 @@ import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.RotationUtils;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.MovementHelper;
+import baritone.pathing.movement.movements.MovementPillar;
 import baritone.process.swarm.SwarmBox;
 import baritone.process.swarm.SwarmTask;
 import baritone.process.swarm.SwarmWork;
@@ -84,6 +86,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private static final int TICKS_BEFORE_AGAIN = 10;
     // about as far as it could place something
     private static final double REACH = 5.5;
+    private static final int TICKS_ON_THE_SPOT = 60;
     // a line has room for so many places
     private static final int MAX_SPOTS = 1500;
     private static final int MAX_POND = 1 << 16;
@@ -134,6 +137,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private boolean stepsOff;
     private int ticksSteppingOff;
     private boolean hasSteppedOff; // or there's nowhere to
+    private BlockPos standsAt;
+    private int standsSince;
     private final Set<Integer> leaveLying = new HashSet<>(); // drops that it didn't get to, or that aren't from building
     private String building; // that it came to last
     private int picksUp; // the drop that it's on its way to
@@ -1013,6 +1018,31 @@ final class SwarmGround implements SwarmWork.Ground {
         if (this.plan.isLastLook() && this.builder().waitsInFront()) {
             this.findWhoStandsOnAStep(progress);
         }
+        if (progress.inTheWay == null) {
+            this.findWhoStandsWhereWeStand(progress);
+        }
+    }
+
+    /**
+     * To get up on top of a pillar takes a block where our feet are, and there's no room for it with somebody else in there. One
+     * that couldn't get on stood on its last step, the next one came up to the same place, and both stood there for good
+     */
+    private void findWhoStandsWhereWeStand(final SwarmWork.Progress progress) {
+        final BlockPos feet = ctx.playerFeet();
+        if (!feet.equals(this.standsAt)) {
+            this.standsAt = feet;
+            this.standsSince = ctx.player().tickCount;
+        }
+        final IPathExecutor path = baritone.getPathingBehavior().getCurrent();
+        if (path == null || ctx.player().tickCount - this.standsSince < TICKS_ON_THE_SPOT || path.getPosition() >= path.getPath().movements().size()
+                || !(path.getPath().movements().get(path.getPosition()) instanceof MovementPillar)) {
+            return;
+        }
+        final AABB here = new AABB(feet).deflate(1e-3);
+        ctx.world().players().stream().filter(other -> other != ctx.player() && !other.isSpectator() && other.getBoundingBox().intersects(here)).findFirst().ifPresent(other -> {
+            progress.inTheWay = other.getGameProfile().getName();
+            progress.inTheWayAt = new int[]{feet.getX(), feet.getY(), feet.getZ()};
+        });
     }
 
     /**
