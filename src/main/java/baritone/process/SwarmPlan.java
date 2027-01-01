@@ -38,6 +38,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -124,6 +125,7 @@ final class SwarmPlan implements ISchematic {
     private static final int LOOKS_ALONG = 40;
     private static final int TOWER = 12; // from here on there's more than one floor
     private volatile Set<Long> rooms; // searches read it. whole once it's there
+    private Set<Long> walkable;
     private Set<String> materials;
 
     /**
@@ -320,6 +322,76 @@ final class SwarmPlan implements ISchematic {
     boolean isLeftInside(final ItemEntity drop) {
         final BlockPos at = drop.blockPosition();
         return drop.onGround() && this.isShutIn(at.getX(), at.getY(), at.getZ()) && this.isMaterial(drop);
+    }
+
+    /**
+     * Whether nobody gets up there from the ground any more without something to climb on, like on the roof of a tower. What
+     * had fallen down on five of them each of four bots walked to in vain, one after the other, once a castle was whole
+     */
+    boolean isOutOfReach(final ItemEntity drop) {
+        final BlockPos at = drop.blockPosition();
+        if (at.getY() < this.building.minY + FROM_THE_GROUND || at.getX() < this.building.minX || at.getX() > this.building.maxX || at.getZ() < this.building.minZ || at.getZ() > this.building.maxZ
+                || this.building.volume() > MAX_ROOMS) {
+            return false; // there may be a hill beside it
+        }
+        final Set<Long> walkable = this.walkable();
+        return !walkable.contains(at.asLong()) && !walkable.contains(at.above().asLong()); // on half a slab it lies in that
+    }
+
+    /**
+     * Where feet get to from beside it once all of it is built
+     */
+    private Set<Long> walkable() {
+        if (this.walkable != null) {
+            return this.walkable;
+        }
+        final Set<Long> found = new HashSet<>();
+        final SwarmBox box = this.building.withRim(1, 1);
+        final Deque<BlockPos> next = new ArrayDeque<>();
+        for (int x = box.minX; x <= box.maxX; x++) {
+            for (int z = box.minZ; z <= box.maxZ; z++) {
+                for (int y = this.building.minY; y < this.building.minY + FROM_THE_GROUND; y++) { // nobody knows how high the ground is
+                    if ((x == box.minX || x == box.maxX || z == box.minZ || z == box.maxZ) && found.add(BlockPos.asLong(x, y, z))) {
+                        next.add(new BlockPos(x, y, z));
+                    }
+                }
+            }
+        }
+        while (!next.isEmpty()) {
+            final BlockPos pos = next.poll();
+            final boolean jumps = this.isFree(pos.above());
+            this.walksTo(pos.above(), found, next); // up a ladder
+            for (final Direction side : Direction.Plane.HORIZONTAL) {
+                BlockPos to = pos.relative(side);
+                if (jumps) {
+                    this.walksTo(to.above(), found, next);
+                }
+                for (int down = 0; down <= 3 && this.isFree(to); down++, to = to.below()) {
+                    this.walksTo(to, found, next);
+                }
+            }
+        }
+        this.walkable = found;
+        return found;
+    }
+
+    private void walksTo(final BlockPos to, final Set<Long> found, final Deque<BlockPos> next) {
+        if (this.building.withRim(1, 1).has(to.getX(), to.getY(), to.getZ()) && this.isFree(to) && this.holds(to) && found.add(to.asLong())) {
+            next.add(to);
+        }
+    }
+
+    private boolean isFree(final BlockPos feet) {
+        return (this.isRoom(feet.getX(), feet.getY(), feet.getZ()) || this.climbs(feet)) && (this.isRoom(feet.getX(), feet.getY() + 1, feet.getZ()) || this.climbs(feet.above()));
+    }
+
+    private boolean holds(final BlockPos feet) {
+        return !this.isRoom(feet.getX(), feet.getY() - 1, feet.getZ()) || this.climbs(feet) || feet.getY() <= this.building.minY;
+    }
+
+    private boolean climbs(final BlockPos pos) {
+        final BlockState wanted = this.building.has(pos.getX(), pos.getY(), pos.getZ()) ? this.planned(pos.getX(), pos.getY(), pos.getZ(), Blocks.AIR.defaultBlockState()) : null;
+        return wanted != null && wanted.getBlock() instanceof LadderBlock;
     }
 
     private boolean isMaterial(final ItemEntity drop) {
