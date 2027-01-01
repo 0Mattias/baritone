@@ -49,7 +49,6 @@ import java.util.Set;
 public class MovementDiagonal extends Movement {
 
     private static final double SQRT_2 = Math.sqrt(2);
-    private static final double STOPS_AFTER = 2.2; // ticks at the speed he has, with all keys let go
 
     public MovementDiagonal(IBaritone baritone, BetterBlockPos start, Direction dir1, Direction dir2, int dy) {
         this(baritone, start, start.relative(dir1), start.relative(dir2), dir2, dy);
@@ -70,7 +69,7 @@ public class MovementDiagonal extends Movement {
         //return context.precomputedData.canWalkOn(ctx, ctx.playerFeet().down());
         LocalPlayer player = ctx.player();
         double x = player.position().x;
-        double y = player.position().y - 1;
+        int y = src.y - 1; // a slab and soul sand are less than one high, but it's the same block
         double z = player.position().z;
         //standard
         if (ctx.playerFeet().equals(src)) {
@@ -82,10 +81,19 @@ public class MovementDiagonal extends Movement {
             return true;
         }
         //we are in a likely unwalkable corner, check for a supporting block
-        if (ctx.playerFeet().equals(new BetterBlockPos(src.x, src.y, dest.z))
-                || ctx.playerFeet().equals(new BetterBlockPos(dest.x, src.y, src.z))) {
-            Vec3 speed = player.getDeltaMovement();
-            return isHeldAt(x, y, z) && isHeldAt(x + STOPS_AFTER * speed.x, y, z + STOPS_AFTER * speed.z); // or the next step is out over the edge
+        BetterBlockPos feet = ctx.playerFeet();
+        if ((feet.y == src.y || feet.y == src.y - 1 && isLow()) && (feet.x == src.x && feet.z == dest.z || feet.x == dest.x && feet.z == src.z)) {
+            // whoever asks lets go of the keys in the next tick, so there's one more step with them first
+            double friction = Math.max(BlockStateInterface.getBlock(ctx, src.below()).getFriction(), BlockStateInterface.getBlock(ctx, dest.below()).getFriction());
+            Vec3 speed = new Vec3(dest.x + 0.5D - x, 0, dest.z + 0.5D - z).normalize().scale(player.getSpeed() * 0.216D / (friction * friction * friction)).add(player.getDeltaMovement());
+            double left = 1 / (1 - friction * 0.91D); // ticks at this speed until we stand
+            for (double way = 0; way <= 1; way += 0.25D) {
+                double aheadX = x + way * left * speed.x;
+                double aheadZ = z + way * left * speed.z;
+                if (!isHeldAt(aheadX, y, aheadZ) || !isHeldAt(aheadX, y, z) || !isHeldAt(x, y, aheadZ)) { // along the wall it's only one of the two
+                    return false; // or we'd slide off it
+                }
+            }
         }
         return true;
     }
@@ -118,7 +126,17 @@ public class MovementDiagonal extends Movement {
         if (dest.y > src.y) {
             return ImmutableSet.of(src, src.above(), diagA, diagB, dest, diagA.above(), diagB.above());
         }
+        if (isLow()) {
+            return ImmutableSet.of(src, dest, diagA, diagB, diagA.below(), diagB.below());
+        }
         return ImmutableSet.of(src, dest, diagA, diagB);
+    }
+
+    /**
+     * Over the hole beside a bottom slab our feet are in the block below
+     */
+    private boolean isLow() {
+        return MovementHelper.isBottomSlab(BlockStateInterface.get(ctx, src.below())) || MovementHelper.isBottomSlab(BlockStateInterface.get(ctx, dest.below()));
     }
 
     /**
