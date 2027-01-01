@@ -198,6 +198,7 @@ public class LayeredBuildTest {
         chunks.chunk = chunk;
         ClientLevel world = TestBaritone.allocate(ClientLevel.class);
         TestBaritone.set(ClientLevel.class, world, "chunkSource", chunks);
+        TestBaritone.set(ClientLevel.class, world, "players", new ArrayList<>());
         TestBaritone.set(Level.class, world, "worldBorder", new WorldBorder());
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         wakeUp();
