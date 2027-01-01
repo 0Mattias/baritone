@@ -598,10 +598,10 @@ final class SwarmGround implements SwarmWork.Ground {
 
     boolean jumpsDownFirst() {
         final SwarmPlan plan = this.plan;
-        if (plan == null || this.limits == null || !this.jumpHelps(plan.area.minY)) {
+        if (plan == null || this.limits == null || !this.jumpHelps(plan.bottom())) {
             return false;
         }
-        this.jumpDown(plan.area.minY);
+        this.jumpDown(plan.bottom());
         this.limits = this.limits.falling(this.jump);
         return true;
     }
