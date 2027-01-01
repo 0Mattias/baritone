@@ -84,7 +84,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -2699,6 +2698,41 @@ public class SwarmGroundTest {
         final Method waits = BuilderProcess.class.getDeclaredMethod("waitsToClose", BuilderProcess.BuilderCalculationContext.class, int.class, int.class, int.class);
         waits.setAccessible(true);
         assertTrue((boolean) waits.invoke(this.builder, this.builder.new BuilderCalculationContext(), 6, 73, 8));
+    }
+
+    /**
+     * It had come up outside to close a hole that it had made itself. As that was all there was left to place, it took its steps away first
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void keepsItsStepsForAHoleFurtherUpThatItHasMade() {
+        final BlockState[][][] tower = new BlockState[3][3][12];
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
+                for (int y = 0; y < 12; y++) {
+                    tower[x][z][y] = Blocks.OAK_PLANKS.defaultBlockState();
+                    this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        this.yard.file("tower.schem", tower);
+        this.yard.inventory.setItem(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.setItem(1, new ItemStack(Items.OAK_PLANKS, 5));
+        final BetterBlockPos hole = new BetterBlockPos(6, 75, 6);
+        this.yard.put(hole.x, hole.y, hole.z, Blocks.AIR);
+        final List<int[]> steps = new ArrayList<>();
+        for (int y = 64; y < 70; y++) {
+            this.yard.put(8, y, 6, Blocks.DIRT);
+            steps.add(new int[]{8, y, 6});
+        }
+        this.yard.stand(8, 70, 6);
+        this.start(SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 12, 78, 12), null, List.of(), false, steps));
+        PathingCommand command = this.builderTick(false);
+        ((Map<BetterBlockPos, Integer>) TestBaritone.get(BuilderProcess.class, this.builder, "undone")).put(hole, 1);
+        for (int i = 0; i < 3; i++) {
+            command = this.builderTick(false);
+        }
+        assertTrue(command.goal + "", command.goal != null && !command.goal.toString().contains("GoalBreak"));
     }
 
     /**
