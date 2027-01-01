@@ -1,23 +1,23 @@
-# sixty-third run: group 37 as it would go in, in place of the sixty-first, on all seven versions, and four bots at big builds
-L-keep*3 | crews | i39 | --kinds keep --limit 1500 --small
-L-hall*3 | crews | i39 | --kinds hall --limit 1800 --small
-L-castle*3 | crews | i39 | --kinds castle --limit 2700 --small
-L-house*3 | known_G4 | i39 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 32 --limit 300
-L-heap4 | known_G5 | i39 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
-L-log4*2 | known_D7 | i39 | crew --only log9wall --modes whole --crew 4 --n 5
-L-castle4s*6 | known_S7 | i39 | castle4s --seconds 3300
-L-keep4s | known_S7 | i39 | keep4s
-L-hall0 | known_B5 | i39 | hall0,keep4
-L-castle0 | known_B5 | i39 | castle0 --seconds 3300
-L-random*2 | known_P | i39 | random --n 66 --first 2{i}00
-L-houses | together | i39 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-L-holes | known_E | i39 | holes,rooms,shell,box
-L-portal | skills | i39.26.1 | --only step_nether --times 40
-L-1.21.4 | versions | i39 | start 1 3 10
-L-1.21.5 | versions | i39.1.21.5 | start 1 3 10
-L-1.21.8 | versions | i39.1.21.8 | start 1 3 10
-L-1.21.10 | versions | i39.1.21.10 | start 1 3 10
-L-1.21.11 | versions | i39.1.21.11 | start 1 3 10
-L-26.1 | versions | i39.26.1 | start 1 3 10
-L-26.2 | versions | i39.26.2 | start 1 3 10
-L-corner | corner | i39 | --n 10
+# sixty-fourth run: group 38, four bots at big builds with the newest planner, on all seven versions
+M-keep*3 | crews | i40 | --kinds keep --limit 1500 --small
+M-hall*3 | crews | i40 | --kinds hall --limit 1800 --small
+M-castle*4 | crews | i40 | --kinds castle --limit 2700 --small
+M-house*3 | known_G4 | i40 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 32 --limit 300
+M-heap4 | known_G5 | i40 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
+M-log4*3 | known_D7 | i40 | crew --only log9wall --modes whole --crew 4 --n 5
+M-castle4s*4 | known_S7 | i40 | castle4s --seconds 3300
+M-keep4s | known_S7 | i40 | keep4s
+M-hall0 | known_B5 | i40 | hall0,keep4
+M-castle0 | known_B5 | i40 | castle0 --seconds 3300
+M-random*2 | known_P | i40 | random --n 66 --first 2{i}00
+M-houses | together | i40 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+M-holes | known_E | i40 | holes,rooms,shell,box
+M-portal | skills | i40.26.1 | --only step_nether --times 40
+M-1.21.4 | versions | i40 | start 1 3 10
+M-1.21.5 | versions | i40.1.21.5 | start 1 3 10
+M-1.21.8 | versions | i40.1.21.8 | start 1 3 10
+M-1.21.10 | versions | i40.1.21.10 | start 1 3 10
+M-1.21.11 | versions | i40.1.21.11 | start 1 3 10
+M-26.1 | versions | i40.26.1 | start 1 3 10
+M-26.2 | versions | i40.26.2 | start 1 3 10
+M-corner | corner | i40 | --n 10
