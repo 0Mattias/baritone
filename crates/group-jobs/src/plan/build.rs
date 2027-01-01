@@ -380,8 +380,8 @@ impl Build {
         self.gathers = false;
         let extra: u32 = self.parts.iter().map(|p| p.extra).sum();
         let who = self.parts.iter().filter_map(|p| p.only.clone()).filter(|b| self.near(desk, b)).max_by_key(|b| desk.bots[b].at().y);
-        // One that doesn't say where they are takes its own away itself.
-        let (Some(who), true) = (who, extra > 0 && self.steps.len() as u32 >= extra) else { return };
+        // One that doesn't say where they are takes its own away itself. What lies around counts as extra too.
+        let (Some(who), true) = (who, !self.steps.is_empty() && self.steps.len() as u32 >= extra / 2) else { return };
         let mut p = self.parts.swap_remove(0);
         (p.need, p.extra, p.by, p.tries, p.last, p.only) = (Some(Goods::new()), self.steps.len() as u32, None, 0, u32::MAX, Some(who.clone()));
         self.parts = vec![p];
