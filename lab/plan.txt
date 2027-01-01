@@ -1,4 +1,4 @@
-# sixty-fourth run: group 38, four bots at big builds with the newest planner, on all seven versions
+# sixty-fifth run: group 38 with the cost of a gap only ahead, in place of the sixty-fourth
 M-keep*3 | crews | i40 | --kinds keep --limit 1500 --small
 M-hall*3 | crews | i40 | --kinds hall --limit 1800 --small
 M-castle*4 | crews | i40 | --kinds castle --limit 2700 --small
