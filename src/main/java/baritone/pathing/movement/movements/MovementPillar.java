@@ -96,11 +96,13 @@ public class MovementPillar extends Movement {
                 return COST_INF; // deeper than 0.4 there's no jumping off the ground, and swimming doesn't get us a block above it
             }
             // we need to place a block where we started to jump on it
-            placeCost = MovementHelper.isBlockNormalCube(fromState) ? 0 : context.costOfPlacingAt(x, y, z, fromState); // or it's there already, and we're on top of it
+            boolean isTaken = !(from instanceof AirBlock) && !fromState.canBeReplaced();
+            boolean isPlaced = isTaken && MovementHelper.canWalkOn(context, x, y, z, fromState); // just now. whether another one may go there doesn't matter any more, and it stopped us after each
+            placeCost = isPlaced ? 0 : context.costOfPlacingAt(x, y, z, fromState);
             if (placeCost >= COST_INF) {
                 return COST_INF;
             }
-            if (!(from instanceof AirBlock) && !fromState.canBeReplaced() && !MovementHelper.canWalkOn(context, x, y, z, fromState) // that's the block we've just placed
+            if (isTaken && !isPlaced
                     && (context.breakCostMultiplierAt(x, y, z, fromState) >= COST_INF || context.precomputedData.neverBreak(context.bsi, fromState))) {
                 return COST_INF; // a torch or a flower where we stand has to be broken before a block fits there
             }

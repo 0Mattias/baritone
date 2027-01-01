@@ -73,6 +73,10 @@ public class PlantsInTheWayTest {
      * Stone to stand on up to x = 0 and again from x = 4, and one column of blocks that stands or hangs on that height
      */
     private static CalculationContext context(Block block, int column) {
+        return context(block, column, true);
+    }
+
+    private static CalculationContext context(Block block, int column, boolean mayPlace) {
         BlockStateInterface bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
             @Override
             protected BlockState getUncached(int x, int y, int z) {
@@ -91,11 +95,26 @@ public class PlantsInTheWayTest {
                 return true;
             }
         };
-        return new CalculationContext(null, true, null, null, bsi, null, true, false, true, 0, 0) {};
+        return new CalculationContext(null, true, null, null, bsi, null, true, false, true, 0, 0) {
+            @Override
+            public double costOfPlacingAt(int x, int y, int z, BlockState current) {
+                return mayPlace || current.isAir() ? super.costOfPlacingAt(x, y, z, current) : ActionCosts.COST_INF;
+            }
+        };
     }
 
     private static boolean pillarsOutOf(Block block) {
         return MovementPillar.cost(context(block, 0), 0, FLOOR + 1, 0) < ActionCosts.COST_INF;
+    }
+
+    /**
+     * With several bots no block may go where one of their steps is. Each that they pillared up on was one as soon as it was
+     * there, so they stopped on top of it and looked for a way again
+     */
+    @Test
+    public void goesOnUpFromTheBlockItHasJustPlaced() {
+        assertTrue(MovementPillar.cost(context(Blocks.DIRT, 0, false), 0, FLOOR + 1, 0) < ActionCosts.COST_INF);
+        assertFalse("but not through a torch", MovementPillar.cost(context(Blocks.TORCH, 0, false), 0, FLOOR + 1, 0) < ActionCosts.COST_INF);
     }
 
     @Test
