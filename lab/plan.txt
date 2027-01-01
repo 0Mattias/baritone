@@ -1,5 +1,9 @@
-# eighty-third run: group 38 as the review reads it: all seven versions, one alone, four bots, and five new shapes by four
-G-castle4s*4 | known_S7 | i55 | castle4s --seconds 3300
-G-castle0*3 | known_B5 | i55 | castle0 --seconds 3300
-G-random*8 | known_P | i55 | random --n 66 --first 4{i}00
-G-house*2 | known_G4 | i55 | --kinds mix --crews 1 --n 10 --first {i}0 --minutes 45 --limit 400
+# eighty-eighth run: group 39 with its three mends: one alone at castles and keeps, new little builds, and four bots
+G-castle4s*4 | known_S7 | i56 | castle4s --seconds 3300
+G-castle0*3 | known_B5 | i56 | castle0 --seconds 3300
+G-keep4*2 | known_B5 | i56 | keep4 --seconds 3000
+G-random*8 | known_P | i56 | random --n 66 --first 4{i}00
+G-house*2 | known_G4 | i56 | --kinds mix --crews 1 --n 10 --first {i}0 --minutes 45 --limit 400
+G-four*3 | crews | i56 | --kinds castle --limit 2400 --small
+G-four-keep*2 | crews | i56 | --kinds keep --limit 1500 --small
+G-four-hall | crews | i56 | --kinds hall --limit 1800 --small
