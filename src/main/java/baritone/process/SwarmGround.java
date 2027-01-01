@@ -907,7 +907,7 @@ final class SwarmGround implements SwarmWork.Ground {
      * some of it nobody gets to
      */
     private boolean isPickingUp(final SwarmTask task) {
-        final ItemEntity drop = this.counted.left == 0 && this.room() > 0 ? this.plan.isLastLook() ? this.nearestDrop() : this.nearestInside() : null;
+        final ItemEntity drop = this.counted.left == 0 && this.room() > 0 ? this.plan.isLastLook() ? this.nearestDrop(task) : this.nearestInside() : null;
         final SwarmWalkProcess walk = baritone.getSwarmWalkProcess();
         if (drop == null) {
             if (this.picksUp != 0) {
@@ -949,8 +949,9 @@ final class SwarmGround implements SwarmWork.Ground {
         }
     }
 
-    private ItemEntity nearestDrop() {
-        return this.drops(this.plan).min(Comparator.comparingDouble(drop -> drop.getId() == this.picksUp ? 0 : this.walkTo(drop))).orElse(null);
+    private ItemEntity nearestDrop(final SwarmTask task) {
+        // what lies where somebody else clears up is for that one, each of them went down through the whole keep for the same
+        return this.drops(this.plan).filter(drop -> task.off.stream().noneMatch(box -> box.has(drop.getBlockX(), drop.getBlockY(), drop.getBlockZ()))).min(Comparator.comparingDouble(drop -> drop.getId() == this.picksUp ? 0 : this.walkTo(drop))).orElse(null);
     }
 
     // as the crow flies the next one was on another floor again and again, and it ran up and down the stairs of a hall for two minutes
