@@ -1,10 +1,5 @@
-# seventy-eighth run: four bots at big builds, with half a minute for each step behind a wall, and one alone at the castle
-V-castle*8 | crews | i51 | --kinds castle --limit 2400 --small
-V-keep*6 | crews | i51 | --kinds keep --limit 1500 --small
-V-hall*4 | crews | i51 | --kinds hall --limit 1800 --small
-V-log4*3 | known_D7 | i51 | crew --only log9wall --modes whole --crew 4 --n 6
-V-house*2 | known_G4 | i51 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300
-V-heap4 | known_G5 | i51 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
-V-castle4s*6 | known_S7 | i51 | castle4s --seconds 3300
-V-keep4s | known_S7 | i51 | keep4s
-V-hall0 | known_B5 | i51 | hall0,keep4
+# seventy-ninth run: since which mend the wall with a log takes four bots twice as long now and then
+Wz-log4*3 | known_D7 | i48 | crew --only log9wall --modes whole --crew 4 --n 8
+Wa-log4*3 | known_D7 | i50a | crew --only log9wall --modes whole --crew 4 --n 8
+Wb-log4*3 | known_D7 | i50b | crew --only log9wall --modes whole --crew 4 --n 8
+Wc-log4*3 | known_D7 | i50c | crew --only log9wall --modes whole --crew 4 --n 8

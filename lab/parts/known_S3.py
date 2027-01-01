@@ -117,9 +117,12 @@ def whole(b, what, seconds):
     look = lambda: b.cells(x - 8, y - 1, z - 8, x + w + 7, y + h - 1, z + l + 7); have = lambda now, p: K.base(now.get((p[0] + x, p[1] + y, p[2] + z), "?"))
     def count():
         now = look(); miss = [p for p, c in cells.items() if have(now, p) != K.base(c)]; over = [(p[0] - x, p[1] - y, p[2] - z) for p, c in now.items() if p[1] >= y and c not in ("air", "?") and (p[0] - x, p[1] - y, p[2] - z) not in cells]; dug = [(p[0] - x, p[1] - y, p[2] - z) for p, c in now.items() if p[1] == y - 1 and c != "stone"]; return miss, over, dug
-    b.t(f"#build {what}.schem {x} {y} {z}"); t0 = since = time.monotonic(); best = tidy = None; idle = 0; line = "no last word"; marks = []
+    b.t(f"#build {what}.schem {x} {y} {z}"); t0 = since = time.monotonic(); known = set(); best = tidy = None; idle = 0; line = "no last word"; marks = []
     while time.monotonic() - t0 < seconds:
         time.sleep(4); s = b.g.state(); said = b.said(END); miss, over, dug = count(); n = (len(miss), len(over)); t = time.monotonic()
+        if set(dug) - known:  # what was he up to
+            now = look(); new = sorted(set(dug) - known); known |= set(dug)
+            b.lab.say(f"  {what} at {t - t0:.0f} s: the ground at {' '.join('%d,%d,%d is %s' % (*q, have(now, q)) for q in new)}, {n} to go, he at {[round(v - o, 1) for v, o in zip((s or {'pos': (x, y, z)})['pos'], (x, y, z))]}, the corner is at {x} {y} {z}" + "".join("\n      " + l[:420] for l in b.chat()[-400:] if re.search("Starting to|All done|No path|fail|Fail|way|Left", l))[-5000:])
         # with nearly all of it there, a step less is one too, also while a block is out for the way
         if len(miss) < 6 and (tidy is None or sum(n) < tidy): tidy, since = sum(n), t
         if best is None or n < best: best, since = n, t
