@@ -185,8 +185,32 @@ public class DiagonalStepTest {
         MovementState running = new MovementState().setStatus(MovementStatus.RUNNING);
         TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0.05, -0.08, 0));
         assertFalse("slides off it", corner.safeToCancel(running));
+        world.standAt(6.05, 61, 5.7);
         TestBaritone.set(Entity.class, world.player(), "deltaMovement", Vec3.ZERO);
         assertTrue("stands there", corner.safeToCancel(running));
+    }
+
+    /**
+     * Whoever asks lets go of the keys in the tick after that. So he takes one more step with them, and along the wall that
+     * goes all out over the hole. The same on slabs, where his feet are in the block below as soon as they are past the edge
+     */
+    @Test
+    public void countsTheStepThatHeStillTakes() {
+        for (Block floor : new Block[]{Blocks.STONE, Blocks.STONE_SLAB}) {
+            TestWorld world = new TestWorld();
+            world.set(5, 60, 5, floor.defaultBlockState());
+            world.set(6, 60, 6, floor.defaultBlockState());
+            for (int y = 60; y < 63; y++) {
+                world.set(5, y, 6, Blocks.STONE.defaultBlockState());
+            }
+            double height = floor == Blocks.STONE ? 61 : 60.5;
+            world.standAt(6.15, height, 5.7);
+            TestBaritone.set(Entity.class, world.player(), "blockPosition", BlockPos.containing(6.15, height, 5.7));
+            TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0.04, -0.08, 0));
+            MovementDiagonal corner = new MovementDiagonal(TestBaritone.with(world), new BetterBlockPos(5, 61, 5), Direction.SOUTH, Direction.EAST, 0);
+            assertFalse(floor + "", corner.safeToCancel(new MovementState().setStatus(MovementStatus.RUNNING)));
+            assertTrue("still on its way", corner.getValidPositions().contains(world.playerFeet()));
+        }
     }
 
     @Test
