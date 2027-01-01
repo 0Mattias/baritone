@@ -1774,9 +1774,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * block of a keep's roof stayed off for good because of somebody's step below it
      */
     private boolean waitsToClose(BuilderCalculationContext bcc, int x, int y, int z) {
-        return rooms != null && (leavesAWayOut && rooms.isOutside(x, y, z) || !leavesSteps && rooms.isAboveAStep(x, y, z, bcc.bsi::get0) && !takesAStep(bcc, new BetterBlockPos(x, y, z))
+        return rooms != null && (leavesAWayOut && rooms.isOutside(x, y, z) || !leavesSteps && rooms.isAboveAStep(x, y, z, bcc.bsi::get0) && !takesAStep(bcc, new BetterBlockPos(x, y, z)) && !closesFromBelow(x, y, z)
                 || bcc.staysInside && rooms.isOutside(x, y, z) && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> bcc.roomsToClear().contains(BlockPos.asLong(x + side.getStepX(), y, z + side.getStepZ()))
                 || bcc.roomsToClear().contains(BlockPos.asLong(x + side.getStepX(), y - 1, z + side.getStepZ()))));
+    }
+
+    /**
+     * Between two rooms without a way out it has to stand on something down there, and it's the one to take that out then
+     */
+    private boolean closesFromBelow(int x, int y, int z) {
+        BetterBlockPos feet = ctx.playerFeet();
+        return tidies && feet.y < y && rooms.isInRoom(feet.x, feet.y, feet.z) && !rooms.isOutside(x, y, z);
     }
 
     /**
@@ -4347,7 +4355,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         // the first step up to one that is high above us, or we'd take it out and put it back for ever
         copy.removeIf(pos -> undone.containsKey(pos) || onItsWay.contains(pos) || isStep(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
         if (!copy.isEmpty() && !isOnlyTheWayUp(bcc, copy)) {
-            incorrectPositions.removeIf(pos -> pos.distSqr(ctx.player().blockPosition()) > NEAR_BY);
+            // nor what's in the rooms, see staysInside: it was halfway up to a step outside when it came to mind again
+            incorrectPositions.removeIf(pos -> pos.distSqr(ctx.player().blockPosition()) > NEAR_BY && !(part && tidies && !partOf.isOutOfTheWalls(pos.x, pos.y, pos.z)));
         }
     }
 
@@ -7053,7 +7062,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * on. From in there it comes back down on them, where the plan has a way out
      */
     private boolean isInCeiling(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
-        return part && partOf != null && carries(desired.getBlock()) && !partOf.isShutIn(pos.getX(), pos.getY() - 2, pos.getZ()) && !partOf.isOutOfTheWalls(pos.getX(), pos.getY() - 1, pos.getZ()) && !partOf.isOutOfTheWalls(pos.getX(), pos.getY() - 2, pos.getZ())
+        return part && partOf != null && carries(desired.getBlock())
+                && (!partOf.isShutIn(pos.getX(), pos.getY() - 2, pos.getZ()) || tidies && !partOf.isOutside(pos.getX(), pos.getY(), pos.getZ())) /* between two such rooms it is one or the other */ && !partOf.isOutOfTheWalls(pos.getX(), pos.getY() - 1, pos.getZ()) && !partOf.isOutOfTheWalls(pos.getX(), pos.getY() - 2, pos.getZ())
                 && IntStream.rangeClosed(1, 2).allMatch(down -> {
                     BlockState below = bcc.bsi.get0(pos.getX(), pos.getY() - down, pos.getZ());
                     BlockState planned = bcc.getSchematic(pos.getX(), pos.getY() - down, pos.getZ(), below);
