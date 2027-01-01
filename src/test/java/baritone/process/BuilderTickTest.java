@@ -2406,6 +2406,54 @@ public class BuilderTickTest {
     }
 
     /**
+     * For one inside a tower that he had closed he put up a pillar on the outside, took it down again, and did that six times
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void climbsOnlyOnceForOneItDoesNotGetTo() {
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        gameType = GameType.SURVIVAL;
+        for (int x = 4; x < 20; x++) {
+            for (int z = 4; z < 20; z++) {
+                put(x, 63, z, Blocks.STONE);
+            }
+        }
+        BlockState[][][] tower = new BlockState[3][1][14];
+        for (int y = 0; y < 14; y++) {
+            tower[0][0][y] = Blocks.STONE.defaultBlockState();
+            tower[1][0][y] = Blocks.AIR.defaultBlockState();
+            tower[2][0][y] = Blocks.AIR.defaultBlockState();
+        }
+        Vec3i at = new Vec3i(10, 64, 9);
+        place(tower, at);
+        put(11, 76, 9, Blocks.DIRT);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        standAt(8, 64, 12);
+        builder.build("tower", new StaticSchematic(tower), at);
+        ticks(3, i -> { });
+        TestBaritone.set(BuilderProcess.class, builder, "climbsForTheLast", true);
+        builder.onTick(false, true);
+        int times = 0;
+        for (int i = 0; i < 40 && (Boolean) TestBaritone.get(BuilderProcess.class, builder, "climbsForTheLast"); i++) {
+            builder.onTick(true, true);
+            if ((Boolean) TestBaritone.get(BuilderProcess.class, builder, "climbsToFooting") && (Boolean) TestBaritone.get(BuilderProcess.class, builder, "takesFootingDown")) {
+                times++;
+                put(11, 64, 9, Blocks.DIRT);
+                builder.onFooting(new BetterBlockPos(11, 64, 9));
+                builder.onTick(false, true);
+                builder.onTick(true, true); // from up there it isn't within reach either
+                builder.onTick(false, true);
+                put(11, 64, 9, Blocks.AIR);
+                builder.forgetLostFooting();
+            }
+        }
+        assertEquals("climbs for it", 1, times);
+        assertFalse("for ever", (Boolean) TestBaritone.get(BuilderProcess.class, builder, "climbsForTheLast"));
+    }
+
+    /**
      * For the last one on the rim of a tower he put down a step, took it away as the nearer wrong one, and did that again a few blocks further on
      */
     @Test
