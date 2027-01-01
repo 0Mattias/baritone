@@ -8223,7 +8223,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         @Override
         public double costOfPlacingAhead(int x, int y, int z, BlockState current) {
             double cost = costOfPlacingAt(x, y, z, current);
-            return isLeftBelow(x, y - 1, z) ? Math.max(cost, placeIncorrectCost) : cost; // he walked over the foot of a tower, and dug his way to it from below
+            return y - 1 == originY && isLeftBelow(x, y - 1, z) ? Math.max(cost, placeIncorrectCost) : cost; // he walked over the foot of a tower, and dug his way to it from below
         }
 
         private boolean isLeftBelow(int x, int y, int z) {
