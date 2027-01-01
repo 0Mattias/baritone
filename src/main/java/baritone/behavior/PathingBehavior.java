@@ -1064,6 +1064,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         return calcFailedLastTick && calcFailedAtAStep;
     }
 
+    public String idle() {
+        return "failedGoal " + failedGoal + " next " + ticksUntilNextTry + " air " + isInTheAir() + " lands " + landsFirst() + " lava " + ticksLeftInLava + " dodging " + dodging.size() + " in " + (goal != null && goal.isInGoal(ctx.playerFeet()));
+    }
+
     public void softCancelIfSafe() {
         synchronized (pathPlanLock) {
             getInProgress().ifPresent(AbstractNodeCostSearch::cancel); // only cancel ours

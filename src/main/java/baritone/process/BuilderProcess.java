@@ -360,6 +360,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Set<BetterBlockPos> nowDown = Collections.emptySet();
     private final Set<BetterBlockPos> noWayDown = new HashSet<>(); // that he found no way to when it was their turn
     private boolean digsToSteps; // as there's no way to any of them without going through what's built
+    private int idleFor;
     private String lastTop = "";
     private boolean triedAll; // not through that either, without taking anything more away
     private int stepsToGo;
@@ -2513,6 +2514,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         lookAfterFurnaces();
         stoodAt = standsStill() ? ctx.playerFeet().y : Math.min(stoodAt, ctx.playerFeet().y);
         PathingCommand command = onTick(calcFailed, isSafeToCancel, 0);
+        idleFor = part && baritone.getPathingBehavior().getCurrent() == null ? idleFor + 1 : 0;
+        if (idleFor > 0 && idleFor % 100 == 0) {
+            logDebug("IDLE " + idleFor + " at " + ctx.playerFeet() + " does " + (command == null ? "nothing" : command.commandType + " " + command.goal) + " searches " + baritone.getPathingBehavior().getInProgress().isPresent()
+                    + " safe " + isSafeToCancel + " still " + standsStill() + " failed " + calcFailed + " down " + takesFootingDown + " kept " + mayBreakKept + " even " + noWayEvenSo + " tidies " + tidies + " looks " + ctx.getSelectedBlock()
+                    + " clicks " + baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT) + " " + baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT) + " " + baritone.getPathingBehavior().idle() + " now " + nowDown + " later " + laterDown.size());
+        }
         if (command == null || command.goal == null) {
             goesStraight = false;
             return command;
