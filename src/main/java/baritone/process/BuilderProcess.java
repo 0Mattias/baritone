@@ -360,6 +360,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Set<BetterBlockPos> nowDown = Collections.emptySet();
     private final Set<BetterBlockPos> noWayDown = new HashSet<>(); // that he found no way to when it was their turn
     private boolean digsToSteps; // as there's no way to any of them without going through what's built
+    private String lastTop = "";
     private boolean triedAll; // not through that either, without taking anything more away
     private int stepsToGo;
     private static final int TICKS_IN_FRONT = 60;
@@ -5729,6 +5730,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         goesFromTheTop(bcc, keepsSteps ? Collections.emptySet() : onItsWay.isEmpty() || onItsWay.containsAll(toBreakAt.keySet()) ? toBreakAt.keySet()
                 : toBreakAt.keySet().stream().filter(pos -> !onItsWay.contains(pos)).collect(Collectors.toSet()));
         bcc.opensForSteps = part && tidies && digsToSteps && !comesBack.isEmpty() && !keepsSteps;
+        String top = toBreakAt.isEmpty() ? "" : "TOP of " + toBreakAt.size() + " first " + goFirst.size() + " own " + onItsWay.size() + " now " + nowDown + " later " + laterDown.size() + " all " + triedAll + " digs " + digsToSteps + " no " + noWayDown.size() + " tidies " + tidies + " keeps " + keepsSteps + " kept " + mayBreakKept + " at " + ctx.playerFeet();
+        if (!top.isEmpty() && !top.equals(lastTop)) {
+            lastTop = top;
+            logDebug(top);
+        }
         bcc.closesUp = part && tidies && keepsSteps;
         someStepsWait = toBreakAt.keySet().removeIf(pos -> waitsForOneAbove(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
         onlyToBreak = keepsSteps ? Collections.emptyList() : new ArrayList<>(toBreakAt.values());
