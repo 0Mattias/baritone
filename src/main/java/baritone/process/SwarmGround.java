@@ -472,7 +472,7 @@ final class SwarmGround implements SwarmWork.Ground {
         final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
         final List<SwarmBox> off = this.offFor(task);
         if (this.anyWay) {
-            return new SwarmLimits(off, null, null).sparing(building == null ? null : building::isGround);
+            return new SwarmLimits(off, null, null).sparing(building == null ? null : building::isGround).under(building == null ? null : building.whole);
         }
         if (task.kind == SwarmTask.Kind.BUILD) {
             // the builder itself leaves alone what is right in the rest of the building, see isKept

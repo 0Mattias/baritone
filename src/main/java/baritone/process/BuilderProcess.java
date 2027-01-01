@@ -4040,7 +4040,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - (isSeenFromTheEdge(bcc, pos) ? 2 : 1) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && !((pos.equals(below) || pos.equals(holdsUs)) && hangsHigh(bcc, pos)) && !holdsSomebody(pos)).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
                     .filter(pos -> seenFromHere(pos).isPresent()).findFirst();
             comesDownAgain &= climbedOn.contains(below) && mayTakeDown(bcc, below) && !hangsHigh(bcc, below); // or it would take away each new one that it puts on top of that
-            if (!next.isPresent() && comesDownAgain && !leadsOn && !stepsBack && seenFromHere(below).isPresent()) {
+            // three hung above each other beside a tower. he dug the lowest away from below to get on, went down again with all that he had put up, and that three times
+            boolean goesOnUp = first.stream().anyMatch(pos -> !climbedOn.contains(pos) && pos.y > feet.y && Math.abs(pos.x - feet.x) <= 1 && Math.abs(pos.z - feet.z) <= 1);
+            if (!next.isPresent() && comesDownAgain && !goesOnUp && !leadsOn && !stepsBack && seenFromHere(below).isPresent()) {
                 next = Optional.of(below); // or there'd be a new one standing for each that goes
             }
             if (next.isPresent()) {
