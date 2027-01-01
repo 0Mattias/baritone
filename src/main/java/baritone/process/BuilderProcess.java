@@ -477,6 +477,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Set<BetterBlockPos> goesThrough = Collections.emptySet(); // as of this tick, see brokenOnOurWay
     private int wentThroughAt;
     private static final int TICKS_TO_GO_ON = 40;
+    private static final double HIGH_OUTSIDE = 40; // for a step that somebody has to climb out there for again at the end
     private static final int FROM_THERE = 5;
     private LongOpenHashSet waitsForBelow; // see waitsForTheLayerBelow, and comesWithTheLayerBelow when it goes up
     private int waitsAt;
@@ -7750,7 +7751,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         private double costOfOneMore(int x, int y, int z) {
             int times = comesBack.get(BetterBlockPos.longHash(x, y, z));
-            return times >= COMES_BACK_FOR_EVER && !mayBreakKept ? COST_INF : times * COMES_BACK_COST;
+            double again = part && (leavesSteps || tidies) && partOf.isHighOutside(x, y, z) ? HIGH_OUTSIDE : 0;
+            return times >= COMES_BACK_FOR_EVER && !mayBreakKept ? COST_INF : times * COMES_BACK_COST + again;
         }
 
         @Override
