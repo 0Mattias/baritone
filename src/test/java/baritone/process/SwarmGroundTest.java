@@ -1760,7 +1760,7 @@ public class SwarmGroundTest {
         this.start(SwarmTask.build("a", "yard.schem", new int[]{5, 64, 5}, new SwarmBox(4, 64, 4, 15, 74, 15), null, List.of()));
         String goal = this.builderTick(false).goal.toString();
         assertTrue(goal, goal.contains("GoalGetToBlock" + high.toString().replace("BetterBlockPos", "")));
-        this.builderTick(true);
+        assertTrue("goes up beside it", ((PathingCommandContext) this.builderTick(true)).desiredCalcContext.costOfPlacingAt(high.x, 66, high.z - 1, Blocks.AIR.defaultBlockState()) < COST_INF);
         this.yard.put(own.x, own.y, own.z, Blocks.DIRT);
         this.builder.onFooting(own);
         this.builderTick(false);
