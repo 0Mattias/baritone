@@ -1662,11 +1662,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (rooms == null && keepsSteps || !isAboveARoom(bcc, feet)) {
             return null;
         }
+        BetterBlockPos holdsUs = baritone.getPathingBehavior().pathStart().below(); // a hair over the edge, and our feet are beside it
         for (int down = 1; down <= MAX_STEP_BELOW; down++) {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     BetterBlockPos pos = new BetterBlockPos(feet.x + dx, feet.y - down, feet.z + dz);
-                    if (dx == 0 && dz == 0 || !isStepToTakeOut(bcc, pos)) {
+                    if (dx == 0 && dz == 0 || pos.equals(holdsUs) || !isStepToTakeOut(bcc, pos)) {
                         continue;
                     }
                     if (ctx.world().players().stream().anyMatch(player -> player.getBlockX() == pos.x && player.getBlockZ() == pos.z && player.getY() > pos.y)) {
@@ -3797,8 +3798,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         if (isSafeToCancel && standsStill()) {
-            // what is furthest away first, and what we stand on last
-            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - 1 && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && !(pos.equals(below) && hangsHigh(bcc, pos)) && !holdsSomebody(pos)).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
+            // what is furthest away first, and what we stand on last. a hair over its edge our feet are beside it, and it was the furthest
+            BetterBlockPos holdsUs = baritone.getPathingBehavior().pathStart().below();
+            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - 1 && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && !((pos.equals(below) || pos.equals(holdsUs)) && hangsHigh(bcc, pos)) && !holdsSomebody(pos)).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
                     .filter(pos -> seenFromHere(pos).isPresent()).findFirst();
             comesDownAgain &= climbedOn.contains(below) && mayTakeDown(bcc, below) && !hangsHigh(bcc, below); // or it would take away each new one that it puts on top of that
             if (!next.isPresent() && comesDownAgain && !leadsOn && !stepsBack && seenFromHere(below).isPresent()) {
@@ -6538,7 +6540,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (!inTheWay.isEmpty()) {
             if (canStop) {
                 for (BetterBlockPos out : inTheWay) {
-                    Optional<Pair<Rotation, Boolean>> look = out.equals(feet.below()) ? Optional.empty() : seenFromHere(out);
+                    Optional<Pair<Rotation, Boolean>> look = out.equals(feet.below()) || out.equals(baritone.getPathingBehavior().pathStart().below()) ? Optional.empty() : seenFromHere(out);
                     if (look.isPresent() && !standsInVain.contains(new BlockPos(feet))) {
                         baritone.getLookBehavior().updateTarget(look.get().first(), true);
                         baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, look.get().second() || ctx.player().isShiftKeyDown());
