@@ -1030,6 +1030,30 @@ public class SwarmGroundTest {
         assertTrue("" + builds.costOfPlacingAt(8, 65, 9, air), builds.costOfPlacingAt(8, 65, 9, air) < builds.costOfPlacingAt(3, 71, 11, air));
     }
 
+    /**
+     * From one of the last steps to the next four of them opened twenty places in the floors and walls of a keep within a minute, and somebody had to close each
+     */
+    @Test
+    public void opensNoWallForAShortCutBetweenTheLastSteps() {
+        this.castle(12);
+        this.yard.stand(1, 64, 1);
+        final BlockState wall = this.yard.world().getBlockState(new BlockPos(5, 66, 8));
+        this.yard.put(8, 66, 8, Blocks.DIRT);
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(SwarmTask.build("x", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, List.of(new int[]{8, 66, 8})));
+        for (int i = 0; i < 5; i++) {
+            this.builderTick(false);
+        }
+        TestBaritone.set(BuilderProcess.class, this.builder, "mayBreakKept", true); // there was no way without
+        final List<Double> costs = new ArrayList<>();
+        for (final boolean tidies : new boolean[]{false, true}) {
+            TestBaritone.set(BuilderProcess.class, this.builder, "tidies", tidies);
+            costs.add(this.builder.new BuilderCalculationContext().breakCostMultiplierAt(5, 66, 8, wall));
+        }
+        assertEquals("" + costs, 4 * costs.get(0), costs.get(1), 0);
+    }
+
     private void goes(final Goal goal, final BetterBlockPos to) {
         final PathExecutor path = TestBaritone.allocate(PathExecutor.class);
         final IPath way = (IPath) Proxy.newProxyInstance(IPath.class.getClassLoader(), new Class<?>[]{IPath.class}, (proxy, method, args) -> switch (method.getName()) {
