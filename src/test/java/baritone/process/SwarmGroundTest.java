@@ -989,6 +989,32 @@ public class SwarmGroundTest {
         assertEquals("that one gets there", third, this.builderTick(false).goal);
     }
 
+    /**
+     * As long as there was another one in the rooms nothing was put on the outside of the walls, so there was no way to one that hung there
+     */
+    @Test
+    public void goesUpOnTheOutsideForAStepThatHangsThere() {
+        this.castle(12);
+        final BetterBlockPos out = new BetterBlockPos(3, 72, 8);
+        this.yard.put(out.x, out.y, out.z, Blocks.DIRT);
+        this.yard.put(8, 66, 8, Blocks.DIRT);
+        this.yard.stand(1, 64, 1);
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(SwarmTask.build("x", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, List.of(new int[]{3, 72, 8}, new int[]{8, 66, 8})));
+        final BlockState air = Blocks.AIR.defaultBlockState();
+        PathingCommand command = this.builderTick(false);
+        for (int i = 0; i < 10 && !this.mayClimbTo(command, 64); i++) {
+            command = this.builderTick(true);
+        }
+        assertTrue("" + command.goal, (command.goal + "").contains("x=3,y=72"));
+        final CalculationContext walk = ((PathingCommandContext) command).desiredCalcContext;
+        for (int y = 64; y < 72; y++) {
+            assertTrue("no way up at " + y, walk.costOfPlacingAt(3, y, 8, air) < COST_INF);
+        }
+        assertEquals("but not along the wall", COST_INF, walk.costOfPlacingAt(3, 71, 11, air), 0);
+    }
+
     private void goes(final Goal goal, final BetterBlockPos to) {
         final PathExecutor path = TestBaritone.allocate(PathExecutor.class);
         final IPath way = (IPath) Proxy.newProxyInstance(IPath.class.getClassLoader(), new Class<?>[]{IPath.class}, (proxy, method, args) -> switch (method.getName()) {
