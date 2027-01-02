@@ -35,6 +35,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.input.Input;
 import baritone.behavior.InventoryBehavior;
+import baritone.behavior.LookBehavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.calc.AStarPathFinder;
 import baritone.pathing.movement.CalculationContext;
@@ -1577,6 +1578,31 @@ public class SwarmGroundTest {
         this.yard.put(8, 65, 8, two[0][0][1]);
         this.ground.look(all);
         assertTrue(this.ground.look(all).done);
+    }
+
+    /**
+     * Two of them stood in front of it side by side, a hair over its edge, and each waited for the other to go on, until their time was up
+     */
+    @Test
+    public void shutsTheDoorBesideSomebodyWhoStandsInFrontOfItToo() {
+        final BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        final BlockState[][][] two = new BlockState[1][1][2];
+        two[0][0][0] = door;
+        two[0][0][1] = door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
+        this.yard.file("door.schem", two);
+        this.yard.put(8, 64, 8, two[0][0][0].setValue(DoorBlock.OPEN, true));
+        this.yard.put(8, 65, 8, two[0][0][1].setValue(DoorBlock.OPEN, true));
+        this.yard.stand(8, 64, 9);
+        this.yard.someoneInTheWayAt("other", 8.5, 64, 7.65);
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(SwarmTask.build("w", "door.schem", new int[]{8, 64, 8}, new SwarmBox(6, 64, 6, 10, 65, 10), null, List.of()));
+        int turns = 0;
+        for (int tick = 0; tick < 200 && turns == 0; tick++) {
+            this.builderTick(false);
+            turns = TestBaritone.get(LookBehavior.class, this.yard.baritone.getLookBehavior(), "target") == null ? 0 : tick;
+        }
+        assertTrue("" + turns, turns > 40 && turns < 120);
     }
 
     /**

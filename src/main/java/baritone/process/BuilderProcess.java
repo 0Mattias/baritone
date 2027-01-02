@@ -321,6 +321,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int TICKS_BETWEEN_TWO = 5;
     private static final int MAX_CLICKS = 3; // somebody or something may want it the other way
     private static final int MAX_TICKS_SETTING = 1200;
+    private static final int MAX_TICKS_AT_THE_DOOR = 40;
+    private int ticksAtTheDoor; // two stood in front of it side by side, a hair over its edge, and each waited a minute for the other to go on
     private final Map<BetterBlockPos, Integer> setBehindUs = new HashMap<>(); // how often, see setsOneBehindUs
     private BetterBlockPos behindUs; // the one that we're turning to for that, we stop for it
     private int turnsSince; // in turnedTicks
@@ -4444,6 +4446,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             setsWhatOpens = true;
             ticksSetting = 0;
+            ticksAtTheDoor = 0;
             ticksToClick = Math.max(10, Baritone.settings().rightClickSpeed.value + 1);
             if (part) { // several come for the same one, and two clicks at once would leave it as it was
                 ticksToClick += Math.floorMod(ctx.player().getId(), 8) * TICKS_BETWEEN_TWO;
@@ -4478,7 +4481,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (pos.equals(feet) || pos.equals(feet.above()) || pos.equals(feet.below()) || pos.y < feet.y && underFoot.intersects(new AABB(pos))) { // a hair over the edge, and our feet are beside it
                     continue; // it would shut on us, or open below us
                 }
-                if (isSomebodyAt(pos)) {
+                if (isSomebodyAt(pos) && (ticksAtTheDoor++ < MAX_TICKS_AT_THE_DOOR || isSomebodyIn(pos))) {
                     return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL); // they go on in a moment, and we don't wait for ever
                 }
                 if (!canTurnToClick(pos)) {
@@ -4579,6 +4582,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean isSomebodyAt(BlockPos pos) {
         AABB there = new AABB(pos).inflate(0.1);
         return ctx.entitiesStream().anyMatch(entity -> entity instanceof Player && entity != ctx.player() && !entity.isSpectator() && entity.getBoundingBox().intersects(there));
+    }
+
+    private boolean isSomebodyIn(BlockPos pos) {
+        return ctx.entitiesStream().anyMatch(entity -> entity instanceof Player && entity != ctx.player() && !entity.isSpectator() && (entity.blockPosition().equals(pos) || entity.blockPosition().above().equals(pos)));
     }
 
     // a door from the floor or the step in front of it, a trapdoor also from below and from above
