@@ -8531,13 +8531,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             } else if (!mayBreakKept && (leaves != null || schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current)))) {
                 return COST_INF; // not under the wall either, there's nothing to put back in the ground
             } else if (buildsTogether != null && buildsTogether.isGround(x, y, z, current)) {
-                return mayBreakKept ? SwarmLimits.SPARED : COST_INF;
+                return mayBreakKept ? SwarmLimits.SPARED * (part && tidies ? OPENS_AGAIN : 1) : COST_INF; // always more than a block of the building, nobody puts that back
             } else if (!part && GROUND.contains(current.getBlock()) && (isRightBelow(x, y, z) || isRightBeside(x, y, z)) && !steps.contains(BlockPos.asLong(x, y, z))) {
                 // nobody fills in the hole under the wall again, or in the hill beside it. what we break of our own does get back
                 // at the foot of a tower he dug in from below for the last one in there, as that was as good as the two above it, which he puts back
                 return !isRightBelow(x, y, z) ? costOfAHole() : mayBreakKept ? costOfAHole() * (openedOften ? 1 : STAYS_OPEN) : hasBuilt ? COST_INF : costOfAHole();
             } else if ((!part || tidies) && isNear(x, y, z) && isSomebodys(current)) {
-                return costOfTheirs(); // or he'd go through that instead
+                return costOfTheirs() * (part && tidies ? OPENS_AGAIN : 1); // or he'd go through that instead
             } else {
                 return 1; // why not lol
             }
