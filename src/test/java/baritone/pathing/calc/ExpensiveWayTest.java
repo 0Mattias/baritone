@@ -68,10 +68,24 @@ public class ExpensiveWayTest {
      * Stairs up to the south in solid stone, that end after so many steps. The goal is further up
      */
     private static PathCalculationResult search(int steps) {
+        return search(steps, false);
+    }
+
+    private static PathCalculationResult search(int steps, boolean isOneOfSeveral) {
+        return search(steps, isOneOfSeveral, 0);
+    }
+
+    /**
+     * With a distance that is open land instead, as far as it goes at most, and the goal is up in the air
+     */
+    private static PathCalculationResult search(int steps, boolean isOneOfSeveral, int far) {
         BlockStateInterface bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
             @Override
             protected BlockState getUncached(int x, int y, int z) {
                 y += this.minY;
+                if (far > 0) {
+                    return y >= FEET ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState();
+                }
                 boolean stairs = x == 0 && z >= 0 && z <= steps && y >= FEET + z && y < FEET + z + 4;
                 return stairs ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState();
             }
@@ -89,10 +103,20 @@ public class ExpensiveWayTest {
         Baritone baritone = TestBaritone.with(TestBaritone.context((proxy, method, args) -> {
             throw new UnsupportedOperationException(method.getName());
         }));
-        CalculationContext context = new CalculationContext(baritone, true, null, null, bsi, null, false, false, true, 0, 0) {};
+        CalculationContext context = new CalculationContext(baritone, true, null, null, bsi, null, false, false, true, 0, 0) {
+            @Override
+            public boolean isOneOfSeveral() {
+                return isOneOfSeveral;
+            }
+
+            @Override
+            public boolean isTooFarOff(int x, int y, int z) {
+                return far > 0 && Math.max(Math.abs(x), Math.abs(z)) > far;
+            }
+        };
         BetterBlockPos start = new BetterBlockPos(0, FEET, 0);
-        Goal goal = new GoalBlock(0, FEET + 100, 100);
-        return new AStarPathFinder(start, start.x, start.y, start.z, goal, new Favoring((IPath) null, context), context).calculate(5_000, 5_000);
+        Goal goal = far > 0 ? new GoalBlock(0, FEET + 30, 10) : new GoalBlock(0, FEET + 100, 100);
+        return new AStarPathFinder(start, start.x, start.y, start.z, goal, new Favoring((IPath) null, context), context).calculate(far > 0 ? 1_000 : 5_000, far > 0 ? 1_000 : 5_000);
     }
 
     @Test
@@ -106,5 +130,26 @@ public class ExpensiveWayTest {
     @Test
     public void saysNoWhereThereIsNone() {
         assertFalse(search(2).getPath().isPresent());
+    }
+
+    /**
+     * From a keep's roof one of several jumped onto a step that hung outside, because that was nearer, and had no way on or back from there
+     */
+    @Test
+    public void oneOfSeveralStaysWhereItIsWhenThereIsNoWay() {
+        PathCalculationResult result = search(40, true);
+        assertEquals(PathCalculationResult.Type.FAILURE, result.getType());
+        assertFalse(result.getPath().isPresent());
+    }
+
+    /**
+     * With the land all around open it looked until its time was up, and then went to where it was nearest all the same
+     */
+    @Test
+    public void looksNoFurtherThanItsWorkIs() {
+        for (final int far : new int[]{12, Integer.MAX_VALUE}) {
+            PathCalculationResult result = search(40, true, far);
+            assertEquals("" + far, far == 12 ? PathCalculationResult.Type.FAILURE : PathCalculationResult.Type.SUCCESS_SEGMENT, result.getType());
+        }
     }
 }
