@@ -141,7 +141,7 @@ public class InventoryBehaviorTest {
     @Test
     public void bringsTheDirtOutOfTheBagWhileItBuilds() {
         TestPlayer player = TestBaritone.allocate(TestPlayer.class);
-        TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        TestBaritone.giveInventory(player);
         player.getInventory().setItem(3, new ItemStack(Items.COBBLESTONE, 64));
         player.getInventory().setItem(20, new ItemStack(Items.DIRT, 64));
         Baritone baritone = TestBaritone.with(TestBaritone.context((proxy, method, args) -> {
