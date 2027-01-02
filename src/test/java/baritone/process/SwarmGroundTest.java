@@ -1557,9 +1557,9 @@ public class SwarmGroundTest {
             }
         }
         this.yard.file("cube.schem", cube);
-        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
-        this.yard.inventory.items.set(1, new ItemStack(Items.OAK_PLANKS, 5));
-        this.yard.inventory.items.set(2, new ItemStack(Items.SPRUCE_LOG, 2));
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.getNonEquipmentItems().set(1, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.inventory.getNonEquipmentItems().set(2, new ItemStack(Items.SPRUCE_LOG, 2));
         this.yard.stand(1, 64, 9);
         this.start(SwarmTask.build("w", "cube.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 10, 67, 10), null, List.of()));
         PathingCommand command = null;
