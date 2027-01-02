@@ -433,6 +433,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int noWayAround; // how often that was
     private boolean goesStraight; // see GoalStraight
     private boolean goesStraighter; // that one ended somewhere else
+    private Goal straightFor;
     private boolean noWayEvenSo; // to what's still to be placed
     private int finished;
     private List<BlockState> approxPlaceable = Collections.emptyList(); // nothing we know of before the first tick
@@ -753,6 +754,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.noWayAround = 0;
         this.goesStraight = false;
         this.goesStraighter = false;
+        this.straightFor = null;
         this.finished = 0;
         this.hopeless = new Long2ObjectOpenHashMap<>();
         this.attempts.clear();
@@ -2485,6 +2487,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        boolean wentStraight = goesStraight;
+        boolean wentStraighter = goesStraighter;
         ticksWithoutPath = paused || baritone.getPathingBehavior().getCurrent() != null ? 0 : ticksWithoutPath + 1;
         boolean onlyWalked = part && takesFootingDown; // that found no way says nothing about the others
         if (againAfterThisPath && !calcFailed && baritone.getPathingBehavior().getCurrent() == null) {
@@ -2543,12 +2547,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         stoodAt = standsStill() ? ctx.playerFeet().y : Math.min(stoodAt, ctx.playerFeet().y);
         PathingCommand command = onTick(calcFailed, isSafeToCancel, 0);
         if (command == null || command.goal == null) {
+            return command; // it may only be digging on that way, and looked again everywhere else each time
+        }
+        if (straightFor != null && !straightFor.equals(command.goal) && wentStraight == goesStraight && wentStraighter == goesStraighter) {
             goesStraight = false;
             goesStraighter = false;
-            return command;
         }
+        straightFor = command.goal;
         if (!goesStraight && !(tidies && takesFootingDown && climbsToFooting)) {
-            goesStraighter = false;
             return command;
         }
         Goal straight = new GoalStraight(command.goal, goesStraighter);
