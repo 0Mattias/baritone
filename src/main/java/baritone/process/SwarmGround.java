@@ -1187,6 +1187,9 @@ final class SwarmGround implements SwarmWork.Ground {
     private void findWhoStandsOnAStep(final SwarmWork.Progress progress) {
         final BlockPos eyes = BlockPos.containing(ctx.player().getEyePosition());
         for (final BlockPos pos : BlockPos.betweenClosed(eyes.offset(-5, -5, -5), eyes.offset(5, 5, 5))) {
+            if (!this.plan.building.has(pos.getX(), pos.getY(), pos.getZ()) && !this.scaffolding.contains(pos.asLong())) {
+                continue; // the ground beside it, and whoever stands on that is in nobody's way
+            }
             if (!this.plan.area.has(pos.getX(), pos.getY(), pos.getZ()) || this.limits != null && this.limits.isOff(pos.getX(), pos.getY(), pos.getZ()) || !this.plan.isInTheWay(pos.getX(), pos.getY(), pos.getZ(), this.seen(pos.getX(), pos.getY(), pos.getZ()))) {
                 continue;
             }
