@@ -3651,6 +3651,31 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Four of them broke two hundred blocks of a castle while they built it, and a tenth of those was never found again
+     */
+    @Test
+    public void ratherGoesRoundThanThroughABigBuildWhileItGoesUp() {
+        this.castle(12);
+        this.yard.stand(1, 64, 1);
+        final BlockState wall = this.yard.world().getBlockState(new BlockPos(5, 66, 8));
+        this.yard.put(8, 66, 8, Blocks.DIRT);
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(SwarmTask.build("x", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, List.of(new int[]{8, 66, 8})));
+        for (int i = 0; i < 5; i++) {
+            this.builderTick(false);
+        }
+        TestBaritone.set(BuilderProcess.class, this.builder, "mayBreakKept", true); // there was no way without
+        TestBaritone.set(BuilderProcess.class, this.builder, "tidies", false);
+        final List<Double> costs = new ArrayList<>();
+        for (final boolean goesUp : new boolean[]{false, true}) {
+            this.builder.leavesSteps(goesUp);
+            costs.add(this.builder.new BuilderCalculationContext().breakCostMultiplierAt(5, 66, 8, wall));
+        }
+        assertEquals("" + costs, 2.5 * costs.get(0), costs.get(1), 0);
+    }
+
+    /**
      * With a single dirt left it put that under itself, got no further, took it out again and began anew, for five minutes
      */
     @Test
