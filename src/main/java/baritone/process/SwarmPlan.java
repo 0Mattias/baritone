@@ -581,11 +581,18 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
+     * The last look takes in two blocks around the building, and it climbs up to three beside that
+     */
+    boolean mayClimbAt(final int x, final int y, final int z) {
+        return this.whole.has(x, y, z) || this.site.has(x, y, z);
+    }
+
+    /**
      * @param told whether somebody has just said that it has put that there to climb on
      */
     boolean isInTheWay(final int x, final int y, final int z, final BlockState current, final boolean told) {
         return current != null && !current.isAir() && (Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || (told || this.borrowed.contains(BlockPos.asLong(x, y, z))) && isPlain(current))
-                && this.whole.has(x, y, z) && !this.isRightThere(x, y, z, current);
+                && this.mayClimbAt(x, y, z) && !this.isRightThere(x, y, z, current);
     }
 
     /**
