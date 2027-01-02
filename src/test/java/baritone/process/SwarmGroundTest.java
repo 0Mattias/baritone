@@ -814,6 +814,63 @@ public class SwarmGroundTest {
     }
 
     /**
+     * It went up in the loft to the last hole in a roof, and out through that, and closed it from above with its steps still in there. Then it had
+     * the roof open again for those
+     */
+    @Test
+    public void goesUpOnTheOutsideForAHoleThatItClosesFromThere() throws ReflectiveOperationException {
+        this.castle(12);
+        this.yard.put(8, 66, 5, Blocks.AIR);
+        this.yard.put(8, 66, 8, Blocks.DIRT);
+        this.yard.stand(1, 64, 1);
+        this.start(SwarmTask.build("x", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, List.of(new int[]{8, 66, 8})));
+        this.builderTick(false);
+        final BlockState air = Blocks.AIR.defaultBlockState();
+        for (final boolean out : new boolean[]{true, false}) {
+            final Class<?> type = Class.forName("baritone.process.BuilderProcess$WayIn");
+            final Object way = TestBaritone.allocate(type);
+            TestBaritone.set(type, way, "pos", new BetterBlockPos(8, 66, 5));
+            TestBaritone.set(type, way, "stand", new BetterBlockPos(8, 66, out ? 4 : 6));
+            TestBaritone.set(type, way, "against", Direction.DOWN);
+            TestBaritone.set(type, way, "takeOut", Set.of());
+            TestBaritone.set(BuilderProcess.class, this.builder, "wayIn", way);
+            TestBaritone.set(BuilderProcess.class, this.builder, "takenOut", new LongOpenHashSet());
+            final Method goes = BuilderProcess.class.getDeclaredMethod("goesIn", BuilderProcess.BuilderCalculationContext.class, boolean.class, boolean.class);
+            goes.setAccessible(true);
+            final CalculationContext walk = ((PathingCommandContext) goes.invoke(this.builder, this.builder.new BuilderCalculationContext(), false, true)).desiredCalcContext;
+            final double outside = walk.costOfPlacingAt(8, 65, 3, air);
+            final double inside = walk.costOfPlacingAt(8, 65, 7, air);
+            assertTrue(out + " " + outside + " " + inside, out == outside + 100 < inside);
+        }
+    }
+
+    /**
+     * The lawn around the house counted as steps, since grass may have grown on those. Whoever stood on it was sent away, and the one on the step stayed
+     */
+    @Test
+    public void seesNobodyOnTheGroundBesideTheBuild() {
+        final BlockState[][][] tile = new BlockState[][][]{{{Blocks.OAK_PLANKS.defaultBlockState()}}};
+        this.yard.file("tile.schem", tile);
+        for (int x = 2; x < 8; x++) {
+            for (int z = 2; z < 8; z++) {
+                this.yard.put(x, 64, z, Blocks.GRASS_BLOCK);
+            }
+        }
+        this.yard.put(5, 64, 5, Blocks.OAK_PLANKS);
+        this.yard.put(7, 65, 5, Blocks.DIRT);
+        this.yard.stand(5, 65, 5);
+        this.yard.someoneAt("Alpha", 4.5, 65, 4.5);
+        final SwarmTask task = SwarmTask.build("a", "tile.schem", new int[]{5, 64, 5}, new SwarmBox(3, 64, 3, 7, 68, 7), null, List.of(), false, List.of(new int[]{7, 65, 5}));
+        this.start(task);
+        TestBaritone.set(BuilderProcess.class, this.builder, "ticksWithoutPath", 100);
+        this.ground.tick();
+        assertNull(this.ground.look(task).inTheWay);
+        this.yard.someoneAt("Bravo", 7.5, 66, 5.5);
+        this.ground.tick();
+        assertEquals("Bravo", this.ground.look(task).inTheWay);
+    }
+
+    /**
      * One couldn't get on from its last step, and the next one came up to the same place
      */
     @Test
@@ -1054,7 +1111,8 @@ public class SwarmGroundTest {
             command = this.builderTick(i == 5);
         }
         final CalculationContext last = ((PathingCommandContext) command).desiredCalcContext;
-        assertEquals("nor when it's the last one", COST_INF, last.costOfPlacingAt(3, 72, 9, air), 0);
+        // it went back in through the roof and out again for the one beside it, and each hole had to be closed
+        assertEquals("only when it's the last one", 4 * last.costOfPlacingAt(3, 71, 8, air), last.costOfPlacingAt(3, 72, 9, air), 0);
         assertTrue("there may be something below it", last.costOfPlacingAt(3, 71, 9, air) < COST_INF);
         final CalculationContext builds = this.builder.new BuilderCalculationContext();
         assertEquals("for a hole it goes up in there", builds.costOfPlacingAt(3, 66, 11, air) + 40, builds.costOfPlacingAt(3, 71, 11, air), 0);
