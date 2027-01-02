@@ -147,8 +147,6 @@ public final class ElytraBehavior implements Helper {
     private Rotation lastRotation;
     // Where the last solution would look on the ticks after it, see followTicks
     private List<Rotation> plan = Collections.emptyList();
-    // For how many ticks in a row it hasn't turned around for what it has just passed
-    private int turnPutOff;
     private boolean solveNextTick;
 
     private long timeLastCacheCull = 0L;
@@ -839,7 +837,6 @@ public final class ElytraBehavior implements Helper {
         }
 
         this.plan = solution != null ? solution.plan : this.plan.isEmpty() ? this.plan : this.plan.subList(1, this.plan.size());
-        this.turnPutOff = solution != null && solution.putsOffTurn ? this.turnPutOff + 1 : 0;
 
         if (this.deployedFireworkLastTick) {
             this.nextTickBoostCounter[solverContext.boost.isBoosted() ? 1 : 0]++;
@@ -959,20 +956,10 @@ public final class ElytraBehavior implements Helper {
 
     // calls passable which requires a read lock
     private Solution solveAngles(final SolverContext context) {
-        final boolean[] putsOff = new boolean[1];
-        final Solution solution = this.solveAngles(context, putsOff);
-        if (solution != null) {
-            solution.putsOffTurn = putsOff[0];
-        }
-        return solution;
-    }
-
-    private Solution solveAngles(final SolverContext context, final boolean[] putsOff) {
         final NetherPath path = context.path;
         final int playerNear = landingMode ? path.size() - 1 : context.playerNear;
         final Vec3 start = context.start;
         final List<Rotation> plan = this.plan;
-        Boolean goesOn = null; // whether the plan does for a while, found out once it matters
         Solution solution = null;
 
         // first try for a strict solution that the flight can also carry on from (see canFollowPath), then for any
@@ -1059,16 +1046,6 @@ public final class ElytraBehavior implements Helper {
                     Vec3 dest = candidate.first().add(0, augment, 0);
                     if (landingMode) {
                         dest = dest.add(0.5, 0.5, 0.5);
-                    } else if (attempt <= 1 && turnsAround(context, dest)) {
-                        // close to something there can be nothing ahead for a tick that it can carry on from, only what it has just passed.
-                        // with a firework burning it turned around for that at full speed, and into the lava that came down beside it
-                        if (goesOn == null) {
-                            goesOn = this.turnPutOff < MAX_TURN_PUT_OFF && !plan.isEmpty() && this.planSurvival(context, plan, 0) >= TURN_AROUND_TICKS;
-                        }
-                        if (goesOn) {
-                            putsOff[0] = true;
-                            continue;
-                        }
                     }
 
                     if (augment != 0) {
@@ -1121,13 +1098,11 @@ public final class ElytraBehavior implements Helper {
                                 continue nextPass;
                             }
                         }
-                        putsOff[0] &= attempt > 0;
                         return found;
                     }
                 }
             }
             if (strict != null) {
-                putsOff[0] = false; // there is something ahead
                 return strict;
             }
             if (longest != null) {
@@ -1439,9 +1414,6 @@ public final class ElytraBehavior implements Helper {
     private static final double FOLLOW_PATH_DISTANCE = 8;
     // With less than this left of the last solution's plan, what only looks a few ticks ahead is as good
     private static final int MIN_PLAN_TICKS = 5;
-    private static final int TURN_AROUND_TICKS = 15;
-    // it's for a moment only. where the path does go back, every tick takes it further away, and there may be a wall at the end
-    private static final int MAX_TURN_PUT_OFF = 5;
     // How many of a destination's pitches are tried for how long the flight could carry on from them, and how far
     // apart in the order they come in
     private static final int SURVIVAL_PITCHES = 10;
@@ -1487,8 +1459,6 @@ public final class ElytraBehavior implements Helper {
         public final boolean escape;
         // where it would look on the ticks after this one
         public List<Rotation> plan = Collections.emptyList();
-        // see turnsAround
-        public boolean putsOffTurn;
 
         public Solution(SolverContext context, Rotation rotation, Vec3 goingTo, boolean solvedPitch, boolean forceUseFirework) {
             this(context, rotation, goingTo, solvedPitch, forceUseFirework, false);
@@ -2250,11 +2220,6 @@ public final class ElytraBehavior implements Helper {
         final List<Rotation> looks = new ArrayList<>();
         this.followTicks(context, index, dest, pitch, context.boost.getGuaranteedBoostTicks(), 0, Collections.emptyList(), looks);
         return looks.isEmpty() ? looks : looks.subList(1, looks.size());
-    }
-
-    private static boolean turnsAround(final SolverContext context, final Vec3 dest) {
-        final Vec3 motion = context.motion.multiply(1, 0, 1);
-        return context.boost.isBoosted() && motion.lengthSqr() > 1 && dest.subtract(context.start).dot(motion) < 0;
     }
 
     // For how many ticks the flight could carry on with the plan of the last solution, and along the path after that
