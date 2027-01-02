@@ -204,6 +204,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int DRY_LOOK_TICKS = 15;
     private static final int MAX_WAIT_TO_DRY = 150; // water: seven blocks at 5 ticks each. lava: three or four at 30
     private static final int MAX_STAND_IN_VAIN = 10;
+    private static final int MAX_WAITS_FOR_OTHERS = 4; // that often in a row
     private static final int MAX_WAY_TO_THE_MIDDLE = 20;
     private static final double LEAN_ON_THE_WALL = 0.3; // with nothing there it's only a step to the side
     private static final double LEAN_FORWARD = 0.2; // or we'd be in the way of what we place
@@ -490,6 +491,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final double ASIDE = 0.2; // from the middle of a block, and in nobody's way yet
     private int built; // since the start, not counting what's only cleared away
     private int stoodInVain; // ticks in a row in our goal, with nothing to do from there
+    private int waitedForOthers; // how often that was with somebody else beside us
     private int ticksToTheMiddle;
     private boolean noWayToAny; // to any part of the goal, whatever we break. as of this tick
     private boolean mayPretend = true; // see costOfPlacingAt. until that has got us nowhere
@@ -771,6 +773,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.closesWayIn();
         this.forgetStands();
         this.stoodInVain = 0;
+        this.waitedForOthers = 0;
         this.mayPretend = true;
         this.ticksPretending = 0;
         this.leftHoles = false;
@@ -5273,8 +5276,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             standsInVain.add(new BlockPos(feet));
             inVainFor = 0;
         }
-        // a cow or somebody else in the way moves on
-        boolean isAlone = ctx.entitiesStream().noneMatch(entity -> entity != ctx.player() && entity.blocksBuilding && entity.distanceToSqr(Vec3.atBottomCenterOf(feet)) < 9);
+        // a cow or somebody else in the way moves on. but two that build at the same ceiling wait for each other, and stood there
+        // for minutes
+        boolean isAlone = ctx.entitiesStream().noneMatch(entity -> entity != ctx.player() && entity.blocksBuilding && entity.distanceToSqr(Vec3.atBottomCenterOf(feet)) < 9) || ++waitedForOthers > MAX_WAITS_FOR_OTHERS;
+        waitedForOthers = isAlone ? 0 : waitedForOthers;
         for (BetterBlockPos pos : isAlone ? goingToPlace : Collections.<BetterBlockPos>emptySet()) {
             Goal goal = goalToPlace(bcc, pos);
             if ((goal instanceof GoalAdjacent || goal instanceof GoalBesideOrBelow) && goal.isInGoal(feet.x, feet.y, feet.z)) { // behind a door that is open, for instance
