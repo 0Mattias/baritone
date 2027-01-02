@@ -1031,6 +1031,7 @@ public final class ElytraBehavior implements Helper {
         final int playerNear = landingMode ? path.size() - 1 : context.playerNear;
         final Vec3 start = context.start;
         final List<Rotation> plan = this.plan;
+        Boolean goesOn = null; // whether the plan does for a while, found out once it matters
         Solution solution = null;
 
         // first try for a strict solution that the flight can also carry on from (see canFollowPath), then for any
@@ -1117,6 +1118,15 @@ public final class ElytraBehavior implements Helper {
                     Vec3 dest = candidate.first().add(0, augment, 0);
                     if (landingMode) {
                         dest = dest.add(0.5, 0.5, 0.5);
+                    } else if (attempt <= 1 && turnsAround(context, dest)) {
+                        // close to a wall there can be nothing ahead for a tick that it can carry on from, only what it has just passed. with
+                        // a firework burning it turned around for that at full speed, and hit one wall after the other
+                        if (goesOn == null) {
+                            goesOn = !plan.isEmpty() && this.planSurvival(context, plan, 0) >= TURN_AROUND_TICKS;
+                        }
+                        if (goesOn) {
+                            continue;
+                        }
                     }
 
                     if (augment != 0) {
@@ -1489,6 +1499,7 @@ public final class ElytraBehavior implements Helper {
     private static final double FOLLOW_PATH_DISTANCE = 8;
     // With less than this left of the last solution's plan, what only looks a few ticks ahead is as good
     private static final int MIN_PLAN_TICKS = 5;
+    private static final int TURN_AROUND_TICKS = 10;
     // How many of a destination's pitches are tried for how long the flight could carry on from them, and how far
     // apart in the order they come in
     private static final int SURVIVAL_PITCHES = 10;
@@ -2296,6 +2307,11 @@ public final class ElytraBehavior implements Helper {
         final List<Rotation> looks = new ArrayList<>();
         this.followTicks(context, index, dest, pitch, context.boost.getGuaranteedBoostTicks(), 0, Collections.emptyList(), looks);
         return looks.isEmpty() ? looks : looks.subList(1, looks.size());
+    }
+
+    private static boolean turnsAround(final SolverContext context, final Vec3 dest) {
+        final Vec3 motion = context.motion.multiply(1, 0, 1);
+        return motion.lengthSqr() > 1 && dest.subtract(context.start).dot(motion) < 0;
     }
 
     // For how many ticks the flight could carry on with the plan of the last solution, and along the path after that
