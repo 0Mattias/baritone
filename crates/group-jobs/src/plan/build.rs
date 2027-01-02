@@ -368,6 +368,7 @@ impl Build {
             let p = &self.parts[*i];
             if p.only.as_ref().is_some_and(|b| b != id) || !self.is_for(*i, id) { return false; }
             if p.only.is_none() && p.no.iter().any(|b| b == id) && desk.bots.keys().any(|b| self.near(desk, b) && !p.no.contains(b)) { return false; }
+            if self.better_off(desk, *i, id) { return false; }
             p.extra > 0 || desk.stores.unknown() || p.need.as_ref().is_some_and(|n| !both(n, &bag).is_empty() || !both(n, &free).is_empty())
         }).min_by(|a, b| {
             let score = |i: usize| {
@@ -392,7 +393,7 @@ impl Build {
                 if self.may_go_back(desk, id, false) { return Some(self.goes_back(desk, id, false)); }
                 // What it has picked up is for those who have none.
                 if self.gets_down(here) && self.round == 0 && !self.swept && self.big() && have(&bag, SCAFFOLD) > SCAFFOLD_LEAST && have(&free, SCAFFOLD) == 0
-                    && self.hands.iter().any(|(b, h)| b != id && h.part.is_some() && desk.bots.get(b).is_some_and(|b| have(b.bag(), SCAFFOLD) < SCAFFOLD_LEAST))
+                    && self.hands.iter().any(|(b, h)| b != id && h.part.is_some_and(|i| desk.bots.get(b).is_some_and(|b| have(b.bag(), SCAFFOLD) < self.climb(i, b.at()))))
                     && let Some(c) = desk.stores.put(here) {
                     let mut keep = without(&bag, &Goods::from([(SCAFFOLD.into(), have(&bag, SCAFFOLD))]));
                     keep.insert(super::fish::ROD.into(), MINE);
@@ -409,14 +410,15 @@ impl Build {
         let need = self.parts[i].need.clone().unwrap_or_default();
         let task = desk.task();
         self.idle.remove(id);
-        if self.may_go_back(desk, id, true) && have(&free, SCAFFOLD) == 0 && !desk.stores.unknown() && INSTEAD.iter().fold(have(&bag, SCAFFOLD), |n, k| n + have(&bag, k).saturating_sub(have(&need, k))) < SCAFFOLD_LEAST {
+        let climb = self.climb(i, here);
+        if self.may_go_back(desk, id, true) && have(&free, SCAFFOLD) == 0 && !desk.stores.unknown() && INSTEAD.iter().fold(have(&bag, SCAFFOLD), |n, k| n + have(&bag, k).saturating_sub(have(&need, k))) < climb {
             self.drop_part(id);
             return Some(self.goes_back(desk, id, true));
         }
         let mut lacks = without(&need, &bag);
         // Without anything to climb with, some of it can't be reached.
         if room == 0 {}
-        else if have(&bag, SCAFFOLD) < SCAFFOLD_LEAST && have(&free, SCAFFOLD) > 0 { lacks.insert(SCAFFOLD.into(), SCAFFOLD_MOST - have(&bag, SCAFFOLD)); }
+        else if have(&bag, SCAFFOLD) < climb && have(&free, SCAFFOLD) > 0 { lacks.insert(SCAFFOLD.into(), SCAFFOLD_MOST - have(&bag, SCAFFOLD)); }
         // There may be no dirt at all. Who can't climb goes up through the finished house. On the way to the chest anyway, or when it's
         // looked over and nothing may be broken any more.
         else if !self.cut.all && (self.round > 0 || !lacks.is_empty()) && INSTEAD.iter().fold(have(&bag, SCAFFOLD), |n, k| n + have(&bag, k).saturating_sub(have(&need, k))) < SCAFFOLD_LEAST {
@@ -474,6 +476,19 @@ impl Build {
         let mut area = self.site.area;
         if low { area.max.y = area.max.y.min(self.site.want.keys().map(|p| p.y).min().unwrap_or(area.min.y) + GROUND_FLOOR); }
         Hand { task: desk.task(), act: Act::Build { site: self.site.clone(), area, off: self.unfinished(), leave: false, steps: vec![] }, part: None, chest: false }
+    }
+    /// Whether this one couldn't climb up there, and another that has nothing to do could, with all that goes there in its bag.
+    fn better_off(&self, desk: &Desk, i: usize, id: &str) -> bool {
+        let could = |b: &Bot| have(b.bag(), SCAFFOLD) >= self.climb(i, b.at());
+        let p = &self.parts[i];
+        self.fills && self.round == 0 && !self.swept && p.only.is_none() && !could(&desk.bots[id])
+            && p.need.as_ref().is_some_and(|n| desk.bots.values().any(|b| b.id != id && self.crew.contains(&b.id) && !self.hands.contains_key(&b.id) && self.near(desk, &b.id) && self.fits(b, desk).is_some() && self.is_for(i, &b.id) && !p.no.contains(&b.id) && could(b) && without(n, b.bag()).is_empty()))
+    }
+    /// How much dirt it should have before it goes there. For the last two blocks of a castle one with two dirt dug stairs up through a wall that was
+    /// done, eleven blocks of it, while another stood by with twenty-five. Before that, the steps of all of them are still on the way up.
+    fn climb(&self, i: usize, from: Pos) -> u32 {
+        if !self.fills || self.round > 0 || self.swept { return SCAFFOLD_LEAST; }
+        SCAFFOLD_LEAST.max((self.parts[i].area.min.y - from.y + 4).clamp(0, ENOUGH_BACK as i32 - 4) as u32)
     }
     fn gets_steps_back(h: &Hand) -> bool { h.part.is_none() && matches!(h.act, Act::Build { .. }) }
 
@@ -1304,6 +1319,30 @@ mod tests {
             let back: Vec<&Hand> = b.hands.values().filter(|h| Build::gets_steps_back(h)).collect();
             assert_eq!(back.len(), if dirt > 0 { 0 } else { 1 }, "one of them, and not again right away");
             for h in back { let Act::Build { off, leave, .. } = &h.act else { unreachable!() }; assert!(!leave && off.len() == b.parts.len() - done); }
+        }
+    }
+    #[test]
+    fn for_the_last_gap_high_up_whoever_has_dirt_goes() {
+        let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
+        y.warm_up();
+        let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
+        for rich in 0..ids.len() {
+            let (m, nobody) = (&mut y.boss, BTreeSet::new());
+            let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
+            b.fills = true;
+            let (high, block) = s.want.iter().max_by_key(|(p, _)| p.y).map(|(p, w)| (*p, w.clone())).expect("a hall");
+            let i = b.parts.iter().position(|p| p.area.has(high)).expect("somebody's");
+            for p in &mut b.parts { p.need = Some(Goods::new()); }
+            b.parts[i].need = Some(Goods::from([(block.clone(), 1)]));
+            for (k, id) in ids.iter().enumerate() {
+                let bag = &mut m.bots.get_mut(id).unwrap().state.as_mut().unwrap().bag;
+                for k in INSTEAD { bag.remove(k); }
+                bag.insert(block.clone(), 1);
+                bag.insert(SCAFFOLD.into(), if k == rich { 32 } else { 2 });
+            }
+            let desk = &mut Desk { called: &nobody, now: 5000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
+            b.plan(desk, &ids);
+            assert_eq!(b.parts[i].by.as_ref().map(|b| &b.0), Some(&ids[rich]));
         }
     }
     #[test]
