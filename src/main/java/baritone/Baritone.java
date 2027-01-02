@@ -150,6 +150,7 @@ public class Baritone implements IBaritone {
             this.inventoryPauserProcess  = this.registerProcess(InventoryPauserProcess::new);
             this.elytraProcess           = this.registerProcess(ElytraProcess::create);
             this.registerProcess(BackfillProcess::new);
+            this.registerProcess(MealProcess::new);
             this.swarmWalkProcess        = this.registerProcess(SwarmWalkProcess::new);
             this.swarmChestProcess       = this.registerProcess(SwarmChestProcess::new);
             this.swarmFishProcess        = this.registerProcess(SwarmFishProcess::new);
