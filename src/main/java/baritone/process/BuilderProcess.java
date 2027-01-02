@@ -109,6 +109,7 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.SnowyDirtBlock;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.SupportType;
 import net.minecraft.world.level.block.TrapDoorBlock;
@@ -3252,6 +3253,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean makes(int slot, BlockState desired) {
         ItemStack stack = ctx.player().getInventory().items.get(slot);
         return stack.getItem() instanceof BlockItem && stack.getItem() == desired.getBlock().asItem();
+    }
+
+    /**
+     * Whether nothing of it is left when it's broken, or next to nothing. Four of them went through seven panes of a castle as if
+     * those were any wall, and at the end it was five short
+     */
+    static boolean isGoneForGood(BlockState state) {
+        return state.getSoundType() == SoundType.GLASS;
     }
 
     /**
@@ -8601,7 +8610,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     if (!opensForSteps && (keepsAll || !mayBreakKept && schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current))) || undoneTooOften.contains(BetterBlockPos.longHash(x, y, z))) {
                         return COST_INF;
                     }
-                    return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value * (part && tidies ? OPENS_AGAIN * (isTurned(sch) ? HARD_TO_PUT_BACK : 1) : 1);
+                    return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value * (part && tidies ? OPENS_AGAIN : 1) * (isGoneForGood(sch) || part && tidies && isTurned(sch) ? HARD_TO_PUT_BACK : 1);
                 } else {
                     // can break if it's wrong
                     // would be great to return less than 1 here, but that would actually make the cost calculation messed up
