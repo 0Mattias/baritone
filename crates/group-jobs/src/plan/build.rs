@@ -707,8 +707,9 @@ impl Job for Build {
                 if let Act::Build { off, .. } = &mut act && let Some((keeps, _)) = h.part.and_then(|i| self.parts[i].zone.as_ref()) { *off = keeps.clone(); }
                 // For the last block of a keep's loft one put down a step, took it away before it had gone on, and so on for minutes. So
                 // what it climbs on stays for as long as anything is missing, in later rounds too.
+                // Not for what nobody has: a keep was one cobblestone short, and they stood there waiting with thirty steps all over it.
                 // What two of them have climbed on can be anywhere, so nobody is kept out of anything then.
-                if let Act::Build { off, leave, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.parts[i].zone.is_some() || self.alone(&self.parts[i])) { *leave = self.site.want.len() > LARGE && (self.round == 0 || h.part.is_some_and(|i| self.parts[i].need.as_ref().is_none_or(|n| !n.is_empty()))); *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
+                if let Act::Build { off, leave, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.parts[i].zone.is_some() || self.alone(&self.parts[i])) { *leave = self.site.want.len() > LARGE && (self.round == 0 || h.part.is_some_and(|i| self.parts[i].need.as_ref().is_none_or(|n| !both(n, &got).is_empty()))); *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
                 acts.insert(id.clone(), (h.task, act));
             }
         }
@@ -1138,6 +1139,24 @@ mod tests {
         assert!(b.settled(0, &Goods::new()) && !b.settled(0, &Goods::from([(stone.clone(), 1)])), "before they take away what they climbed on");
         b.round = 1;
         assert!(!b.settled(0, &Goods::new()), "what is too much has to go then");
+    }
+    #[test]
+    fn what_it_climbs_on_stays_only_for_what_somebody_has() {
+        let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
+        y.warm_up();
+        let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
+        let stone = s.want.values().next().unwrap().clone();
+        for (lacks, stays) in [(stone, true), ("bedrock".to_string().into(), false)] {
+            let (m, nobody) = (&mut y.boss, BTreeSet::new());
+            let desk = &mut Desk { called: &nobody, now: 1000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
+            let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
+            b.parts = tiles(&b.site, false);
+            for p in &mut b.parts { (p.need, p.extra, p.saw) = (Some(Goods::from([(lacks.clone(), 1)])), 3, Some(ids[0].clone())); }
+            (b.round, b.swept, b.joined, b.shared) = (1, true, true, SHARES);
+            let acts = b.plan(desk, &ids).acts;
+            let leaves: Vec<bool> = acts.values().filter_map(|(_, a)| match a { Act::Build { leave, .. } => Some(*leave), _ => None }).collect();
+            assert!(!leaves.is_empty() && leaves.iter().all(|l| *l == stays), "{lacks}: {leaves:?}");
+        }
     }
     #[test]
     fn what_only_lies_around_they_all_pick_up_together() {
