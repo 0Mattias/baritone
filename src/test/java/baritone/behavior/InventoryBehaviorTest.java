@@ -157,6 +157,23 @@ public class InventoryBehaviorTest {
         assertEquals(20, behavior.firstValidThrowaway());
         player.getInventory().setItem(20, ItemStack.EMPTY);
         assertEquals(3, behavior.firstValidThrowaway());
+        // and not on the dirt when that's what it builds with
+        player.getInventory().setItem(20, new ItemStack(Items.DIRT, 64));
+        baritone.getBuilderProcess().build("wanted", new FillSchematic(1, 1, 1, Blocks.DIRT.defaultBlockState()), new Vec3i(0, 64, 0));
+        assertEquals(3, behavior.firstValidThrowaway());
+        // what it needs of both stays in the order it had
+        baritone.getBuilderProcess().build("wanted", new FillSchematic(1, 1, 1, Blocks.DIRT.defaultBlockState()) {
+            @Override
+            public int heightY() {
+                return 2;
+            }
+
+            @Override
+            public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
+                return y == 0 ? Blocks.DIRT.defaultBlockState() : Blocks.COBBLESTONE.defaultBlockState();
+            }
+        }, new Vec3i(0, 64, 0));
+        assertEquals(20, behavior.firstValidThrowaway());
     }
 
     /**

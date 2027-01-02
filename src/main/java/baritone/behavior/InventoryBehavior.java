@@ -44,6 +44,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.OptionalInt;
 import java.util.Random;
 import java.util.function.Predicate;
@@ -185,7 +187,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
         if (baritone.getBuilderProcess().isActive()) {
             // the cobblestone for the walls lay on the hotbar and the dirt in the bag. so they climbed on that, some of it fell where nobody
             // got to it, and at the end a keep was one short
-            for (Item item : Baritone.settings().acceptableThrowawayItems.value) {
+            for (Item item : toClimbOn()) {
                 for (int i = 0; i < invy.size(); i++) {
                     if (item.equals(invy.get(i).getItem())) {
                         return i;
@@ -204,6 +206,19 @@ public final class InventoryBehavior extends Behavior implements Helper {
             }
         }
         return -1;
+    }
+
+    /**
+     * With a plan of dirt and cobblestone to spare it climbed on the dirt, and at the end some of that was missing
+     */
+    private List<Item> toClimbOn() {
+        List<Item> items = Baritone.settings().acceptableThrowawayItems.value;
+        if (!baritone.getBuilderProcess().isActive()) {
+            return items;
+        }
+        List<Item> sorted = new ArrayList<>(items);
+        sorted.sort(Comparator.comparing(baritone.getBuilderProcess()::isInThePlan)); // stays in order otherwise
+        return sorted;
     }
 
     private boolean isLastResort(ItemStack stack) {
@@ -255,12 +270,12 @@ public final class InventoryBehavior extends Behavior implements Helper {
             return true;
         }
         // one that can be placed right now goes before one that still has to be moved to the hotbar. a jump can't wait for that
-        for (Item item : Baritone.settings().acceptableThrowawayItems.value) {
+        for (Item item : toClimbOn()) {
             if (throwaway(select, stack -> item.equals(stack.getItem()), false)) {
                 return true;
             }
         }
-        for (Item item : Baritone.settings().acceptableThrowawayItems.value) {
+        for (Item item : toClimbOn()) {
             if (throwaway(select, stack -> item.equals(stack.getItem()))) {
                 return true;
             }
