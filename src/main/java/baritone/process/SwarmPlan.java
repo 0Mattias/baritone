@@ -86,7 +86,7 @@ final class SwarmPlan implements ISchematic {
     /**
      * Where the plan is
      */
-    private final SwarmBox building;
+    final SwarmBox building;
     final SwarmBox area;
     /**
      * Where this bot takes away again what it stood on, and so the box of the schematic
