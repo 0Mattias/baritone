@@ -355,10 +355,10 @@ i65.1.21.10 a8312405959ea890379fd6dea32cfbf6af531ea2 1.21.10 claude/second-look-
 i65.1.21.11 099b783ae63289b3738b0eee720356ed309dee3e 1.21.11 claude/second-look-38-1.21.11: groups 37 and 38 as the review has closed them
 i65.26.1 98c5cbe06d1f334aa601283df9ca6a618fc2ed0c 26.1.2 claude/second-look-38-26.1: groups 37 and 38 as the review has closed them
 i65.26.2 a6c982d1d83d4c640235c2f81fe7a4d3814194c6 26.2 claude/second-look-38-26.2: groups 37 and 38 as the review has closed them
-i66 100fc544af2d31ff4a0e55aa78eddf87ac25ce28 claude/fork-next-40: groups 39 and 40 on top of 37 and 38
-i66.1.21.5 09af46b7c03e8c77e39b0ca0001b3ca2dfad05c5 1.21.5 claude/fork-next-40-1.21.5: groups 39 and 40 on top of 37 and 38
-i66.1.21.8 6f8fcfe9d19d29f38e2a1733a263aed2f916ba96 1.21.8 claude/fork-next-40-1.21.8: groups 39 and 40 on top of 37 and 38
-i66.1.21.10 fcb9f7fac5c7bbe78deadeb9fd72e4cc626399a5 1.21.10 claude/fork-next-40-1.21.10: groups 39 and 40 on top of 37 and 38
-i66.1.21.11 53d9f88eae2c7209c448899ed21ec979792acfc0 1.21.11 claude/fork-next-40-1.21.11: groups 39 and 40 on top of 37 and 38
-i66.26.1 f3b261c4b5cce36687113d27637957d43dbd4a57 26.1.2 claude/fork-next-40-26.1: groups 39 and 40 on top of 37 and 38
-i66.26.2 1da8995ef29978ad1dea1ae69e8cecd646214166 26.2 claude/fork-next-40-26.2: groups 39 and 40 on top of 37 and 38
+i66 6e15d8e563e6fbe05b9e1f5860e612b2b04ad8f5 claude/fork-next-40: groups 39 and 40 on top of 37 and 38
+i66.1.21.5 1337694c4de8b0f499ab61efd7571458f65be48a 1.21.5 claude/fork-next-40-1.21.5: groups 39 and 40 on top of 37 and 38
+i66.1.21.8 24c9fbd4589073c0c6cc6f6504399f4b93c04f81 1.21.8 claude/fork-next-40-1.21.8: groups 39 and 40 on top of 37 and 38
+i66.1.21.10 98b638947aa6d5ff0508893f0a04db4bb65a85e8 1.21.10 claude/fork-next-40-1.21.10: groups 39 and 40 on top of 37 and 38
+i66.1.21.11 42c3e8e086a633d4063b27c2e7c82d0940e0dc07 1.21.11 claude/fork-next-40-1.21.11: groups 39 and 40 on top of 37 and 38
+i66.26.1 3a6100a9da773b215834a8bdaff8add145f36b6c 26.1.2 claude/fork-next-40-26.1: groups 39 and 40 on top of 37 and 38
+i66.26.2 8fb978fac952825f35415dce9acad22f3d542a95 26.2 claude/fork-next-40-26.2: groups 39 and 40 on top of 37 and 38
