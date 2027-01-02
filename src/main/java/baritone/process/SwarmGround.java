@@ -489,7 +489,7 @@ final class SwarmGround implements SwarmWork.Ground {
         if (task.gently) {
             // it only makes room, and there may be somebody's house next door. but out of its own building it may have to climb
             return new SwarmLimits(task.off, building == null ? NOWHERE : building.site, (x, y, z, current) -> !this.scaffolding.contains(BlockPos.asLong(x, y, z))
-                    || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) && !(this.borrowed.contains(BlockPos.asLong(x, y, z)) && SwarmPlan.isPlain(current)) || building != null && building.isRightThere(x, y, z, current));
+                    || !SwarmPlan.isToClimbOn(current) && !(this.borrowed.contains(BlockPos.asLong(x, y, z)) && SwarmPlan.isPlain(current)) || building != null && building.isRightThere(x, y, z, current));
         }
         return building == null ? null : new SwarmLimits(task.off, building.site, (x, y, z, current) -> building.isRightThere(x, y, z, current) || building.isGround(x, y, z, current));
     }
