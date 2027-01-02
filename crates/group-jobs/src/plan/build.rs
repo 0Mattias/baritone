@@ -367,7 +367,7 @@ impl Build {
             // something whoever has it does the rest as soon as it's free.
             let wanted = self.parts.iter().enumerate().any(|(i, p)| (p.only.as_ref().is_some_and(|b| b != id) || !self.is_for(i, id) || p.no.iter().any(|b| b == id))
                 && p.need.as_ref().is_some_and(|n| n.iter().any(|(k, n)| have(&bag, k) > 0 && *n > have(&free, k) + p.by.as_ref().and_then(|o| desk.bots.get(&o.0)).map_or(0, |b| have(b.bag(), k)))));
-            if wanted && self.ours(&bag) && let Some(c) = desk.stores.put(here) { return Some(Hand { task: desk.task(), act: Act::Put { chest: c, keep: Goods::from([(super::fish::ROD.into(), MINE)]) }, part: None, chest: true }); }
+            if (wanted || self.tidy.is_some()) && self.ours(&bag) && let Some(c) = desk.stores.put(here) { return Some(Hand { task: desk.task(), act: Act::Put { chest: c, keep: Goods::from([(super::fish::ROD.into(), MINE)]) }, part: None, chest: true }); }
             // Has somebody filled the chest? Only a look: what it took along would be counted twice for a moment.
             if self.waiting && let Some((c, t)) = desk.stores.stalest() && desk.now - t > LOOK_IN { let task = desk.task(); desk.stores.book(c, task, Goods::new()); return Some(Hand { task, act: Act::Take { chest: c, goods: Goods::new() }, part: None, chest: true }); }
             return None;
@@ -1153,6 +1153,19 @@ mod tests {
             assert!(s.want.keys().all(|p| y.world.get(*p) != Block::Air), "{seed}: {:?}", s.want.keys().filter(|p| y.world.get(**p) == Block::Air).collect::<Vec<_>>());
             assert!(y.run(plays::MOST, |y| plays::over(y, id)).is_some(), "{seed}: hangs");
             assert!(plays::right(&y, &s), "{seed}: {:?}", y.boss.stage(id));
+        }
+    }
+    #[test]
+    fn what_is_left_over_goes_back_into_the_chest() {
+        use crate::yard::{Wire, plays};
+        for seed in 1..4 {
+            let (mut y, s) = plays::site(designs::cottage, 4, seed, Wire::default());
+            y.warm_up();
+            let id = y.boss.add("build", Build::new(s.clone(), Cut::for_crew(s.want.len(), 4)), None).unwrap();
+            assert!(y.run(plays::MOST, |y| plays::over(y, id)).is_some(), "{seed}: hangs");
+            y.run(200, |_| false);
+            let still: Vec<(String, Goods)> = y.bots.iter().map(|b| (b.id.clone(), y.boss.bots[&b.id].bag().iter().filter(|(k, _)| s.want.values().any(|w| w == *k)).map(|(k, n)| (k.clone(), *n)).collect())).filter(|(_, g): &(String, Goods)| !g.is_empty()).collect();
+            assert!(still.is_empty(), "{seed}: {still:?}");
         }
     }
     #[test]
