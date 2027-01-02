@@ -291,7 +291,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     private boolean isPausedByPlayer() {
         final IBaritoneProcess process = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
         final boolean held = this.ground.isWorking() && process != null && process != this && process.isTemporary()
-                && process != baritone.getInventoryPauserProcess() && !(process instanceof BackfillProcess);
+                && process != baritone.getInventoryPauserProcess() && !(process instanceof BackfillProcess) && !(process instanceof MealProcess);
         this.heldTicks = held ? this.heldTicks + 1 : 0;
         return this.heldTicks > PAUSED_TICKS;
     }
