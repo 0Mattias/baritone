@@ -8142,7 +8142,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return state.getBlock() instanceof FenceGateBlock || DoorBlock.isWoodenDoor(state);
     }
 
-    private static boolean opensByHand(BlockState state) {
+    static boolean opensByHand(BlockState state) {
         return opensForUs(state) || state.getBlock() instanceof TrapDoorBlock && state.getBlock() != Blocks.IRON_TRAPDOOR;
     }
 

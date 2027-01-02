@@ -203,6 +203,9 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         if (!(stack.getItem() instanceof BlockItem)) {
             return; // it opens a door
         }
+        if (BuilderProcess.opensByHand(ctx.world().getBlockState(on)) && !input.isInputForcedDown(Input.SNEAK)) {
+            return; // and with a block in the hand too. one stood in front of its own house for minutes, as somebody else had the place beside the door
+        }
         final BlockPos at = ctx.world().getBlockState(on).canBeReplaced() ? on : on.relative(((BlockHitResult) looking).getDirection());
         if (limits.isOff(at.getX(), at.getY(), at.getZ()) && !(limits.climbs() && limits.mayPlace(at.getX(), at.getY(), at.getZ()))) {
             input.setInputForceState(Input.CLICK_RIGHT, false);
