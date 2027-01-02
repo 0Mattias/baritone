@@ -154,6 +154,7 @@ class Yard:
         hurt = {}; stuck = []
         for g, m in zip(self.gs[:crew], marks):
             hp = [r[7] for r in g.ticks()[m:]]; lost = sum(max(0, a - b) for a, b in zip(hp, hp[1:])); lost and hurt.__setitem__(g.name, round(lost, 1)); q = g.state(); q and shut(now, q["pos"], (x, G, z, x + w - 1, G + h - 1, z + l - 1)) and stuck.append(f"{g.name} at {[round(c - e, 1) for c, e in zip(q['pos'], (x, G, z))]}")
+        hits = [f"{g.name} {d:.0f} at {at}, {far:.1f} down" for g, m in zip(self.gs[:crew], marks) for d, at, far in hurts(g.ticks()[m:], (x, G, z))]
         waits = sum(v[0] for q in still.values() for v in q if v[1].startswith("build")); idle = sum(v[0] for q in still.values() for v in q if not v[1].startswith("build")); whole = not wrong and not left and not dug and not stuck
         line = f"{kind} {seed} ({w}x{h}x{l}, {len(want)}) by {crew}: {'WHOLE' if whole else 'NOT WHOLE'} in {secs:.0f} s, {len(wrong)} wrong {wrong[:5]}, left {len(left)} {[rel(c) + ' ' + brief(now[c]) for c in left[:5]]}, dug {len(dug)} {[rel(c) for c in dug[:5]]}, still while building {waits} s, without a part {idle} s, hurt {hurt}, shut in {stuck}, says: {(over or 'nothing')[:120]}"
         notes = [f"stood: {sorted(((n, *v) for n, q in still.items() for v in q), key=lambda v: -v[1])[:5]}", *stood, f"went: {'; '.join(f'{a} s {b}' for a, b in stages)[-800:]}"] if not whole or waits > 15 or secs > 90 else []
@@ -163,6 +164,7 @@ class Yard:
                 for m in re.finditer(r'count: (\d+), Slot: \d+b, id: "minecraft:(\w+)"', str(s(f"data get entity {g.name} Inventory"))): bag[m[2]] += int(m[1])
                 notes.append(f"{g.name} has {dict(bag)}")
             notes.append(f"all that is left: {sorted((c[1] - G, c[0] - x, c[2] - z) for c in left)}, wrong inside: {wrong}")
+        if hits: notes.append(f"{len(hits)} times hurt, all the way: " + " | ".join(hits))
         if not whole or secs > 200:
             for g, m in zip(self.gs[:crew], chat):
                 c = collections.Counter(re.sub(r"-?\d+", "#", q.replace("[Baritone] ", "")) for q in g.chat(m)); notes.append(f"{g.name} said: " + " | ".join(f"{n} x {q[:130]}" for q, n in c.most_common(5)))
@@ -181,6 +183,16 @@ class Yard:
                 if q: notes.append(f"{g.name} idle, all the way: " + q)
             notes.append("controller: " + " / ".join(q for q in p.lines[n0:] if not re.match(r"(Runner|Bot\d)\s", q))[-700:])
         self.lab.say("  " + line + "".join("\n      " + (q[:24000] if "all the way" in q else q[:900]) for q in notes)); return dict(kind=kind, seed=seed, crew=crew, whole=whole, secs=secs, wrong=len(wrong), left=len(left), dug=len(dug), waits=waits, idle=idle, hurt=len(hurt), stuck=len(stuck), blocks=len(want), line=line)
+
+
+def hurts(rows, corner):
+    """Each time somebody lost health: how much, where from the corner of the build, and how far they had come down since they last stood"""
+    out = []; top = rows[0][3][1] if rows else 0
+    for o, r in zip(rows, rows[1:]):
+        if "g" in o[10]: top = o[3][1]
+        top = max(top, r[3][1])
+        if o[7] - r[7] > .4: out.append((o[7] - r[7], tuple(round(c - e, 1) for c, e in zip(r[3], corner)), top - r[3][1]))
+    return out
 
 
 def clock(log, x, G, z):

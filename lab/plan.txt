@@ -1,2 +1,4 @@
-# ninety-ninth run: the first flight on H1 in new worlds, each tick written down
-U-h1*8 | known_J | wall | --n 6 --only H1
+# hundredth run: first flights on H1 and S3-5 that don't turn around at full speed, and where each bot gets hurt at a keep
+V-h1*14 | known_J | wallm | --n 6 --only H1
+V-s35*4 | known_J | wallm | --n 6 --only S3-5
+V-keep*3 | crews | i66 | --kinds keep --limit 1000 --small
