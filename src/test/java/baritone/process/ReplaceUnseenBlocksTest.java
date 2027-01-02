@@ -141,6 +141,7 @@ public class ReplaceUnseenBlocksTest {
         TestBaritone.set(BuilderCalculationContext.class, bcc, "originX", 0);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "originY", 64);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "originZ", 0);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeable", List.of());
         return bcc;
     }
 
@@ -314,7 +315,7 @@ public class ReplaceUnseenBlocksTest {
         // or the way out would be through the glass, with new glass behind us, for ever
         assertEquals(ActionCosts.COST_INF, bcc.breakCostMultiplierAt(0, 64, 0, world.get0(0, 64, 0)), 0);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "mayBreakKept", true);
-        assertEquals(TestSettings.get().breakCorrectBlockPenaltyMultiplier.value * 2.5, bcc.breakCostMultiplierAt(0, 64, 0, world.get0(0, 64, 0)), 0); // there's nothing left of glass
+        assertEquals(TestSettings.get().breakCorrectBlockPenaltyMultiplier.value * 10, bcc.breakCostMultiplierAt(0, 64, 0, world.get0(0, 64, 0)), 0); // there's nothing left of glass, and he has no more
     }
 
     @Test
@@ -323,7 +324,7 @@ public class ReplaceUnseenBlocksTest {
         world.loadedTo = 1;
         BuilderCalculationContext bcc = start(new FillSchematic(1, 1, 1, new BlockOptionalMeta(Blocks.GLASS)), world);
         TestBaritone.set(CalculationContext.class, bcc, "allowBreak", true);
-        assertEquals(TestSettings.get().breakCorrectBlockPenaltyMultiplier.value * 2.5, bcc.breakCostMultiplierAt(0, 64, 0, world.get0(0, 64, 0)), 0); // there's nothing left of glass
+        assertEquals(TestSettings.get().breakCorrectBlockPenaltyMultiplier.value * 10, bcc.breakCostMultiplierAt(0, 64, 0, world.get0(0, 64, 0)), 0); // there's nothing left of glass, and he has no more
     }
 
     @Test
