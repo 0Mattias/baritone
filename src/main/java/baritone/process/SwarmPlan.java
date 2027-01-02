@@ -417,6 +417,14 @@ final class SwarmPlan implements ISchematic {
     }
 
     private boolean isMaterial(final ItemEntity drop) {
+        final Item item = drop.getItem().getItem();
+        return Baritone.settings().acceptableThrowawayItems.value.contains(item) || this.isInThePlan(item);
+    }
+
+    /**
+     * Whether the building has that in it somewhere, whoever builds that bit
+     */
+    boolean isInThePlan(final Item item) {
         if (this.materials == null) {
             this.materials = new HashSet<>();
             for (int x = this.building.minX; x <= this.building.maxX; x++) {
@@ -430,8 +438,7 @@ final class SwarmPlan implements ISchematic {
                 }
             }
         }
-        final Item item = drop.getItem().getItem();
-        return Baritone.settings().acceptableThrowawayItems.value.contains(item) || this.materials.contains(name(item));
+        return this.materials.contains(name(item));
     }
 
     /**
