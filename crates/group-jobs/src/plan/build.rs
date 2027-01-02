@@ -167,9 +167,11 @@ const WAYS: u32 = 4;
 pub const SCAFFOLD: &str = "dirt";
 const SCAFFOLD_MOST: u32 = 64;
 const SCAFFOLD_LEAST: u32 = 12;
-/// With so much of it again one goes on building. And so long after it last went to get some back.
+/// With so much of it again one goes on building. It doesn't look for the last of them longer than this, and goes again only so long after that.
+/// One at a time: three of them went for the same steps, and only one still built.
 const ENOUGH_BACK: u32 = 32;
-const BACK_AGAIN: i64 = 1200;
+const LONGEST_BACK: i64 = 800;
+const BACK_AGAIN: i64 = 2000;
 /// What else will do, where there is more of it than the building still needs. Baritone climbs with these too.
 const INSTEAD: [&str; 3] = ["cobblestone", "stone", "netherrack"];
 /// The way to a pile of steps takes as long as so many of them. The last six at a castle were in the tips of two towers and in a room, and one went
@@ -383,7 +385,7 @@ impl Build {
         let task = desk.task();
         if self.round == 0 && !self.swept && self.big() && !self.cut.all && self.climbed.contains(id) && have(&free, SCAFFOLD) == 0 && !desk.stores.unknown()
             && INSTEAD.iter().fold(have(&bag, SCAFFOLD), |n, k| n + have(&bag, k).saturating_sub(have(&need, k))) < SCAFFOLD_LEAST
-            && self.back.get(id).is_none_or(|t| desk.now - t > BACK_AGAIN) && self.parts.iter().any(Part::stands_whole) {
+            && self.back.get(id).is_none_or(|t| desk.now - t > BACK_AGAIN) && !self.hands.values().any(Self::gets_steps_back) && self.parts.iter().any(Part::stands_whole) {
             self.drop_part(id);
             self.back.insert(id.into(), desk.now);
             return Some(Hand { task, act: Act::Build { site: self.site.clone(), area: self.site.area, off: self.unfinished(), leave: false, steps: vec![] }, part: None, chest: false });
@@ -723,7 +725,7 @@ impl Job for Build {
         let mut acts = BTreeMap::new();
         let built = self.round > 0 || self.swept || (0..self.parts.len()).all(|i| self.settled(i, &got));
         for id in crew {
-            if self.hands.get(id).is_some_and(Self::gets_steps_back) && (built || have(desk.bots[id].bag(), SCAFFOLD) >= ENOUGH_BACK) { self.hands.remove(id); }
+            if self.hands.get(id).is_some_and(Self::gets_steps_back) && (built || have(desk.bots[id].bag(), SCAFFOLD) >= ENOUGH_BACK || self.back.get(id).is_some_and(|t| desk.now - t > LONGEST_BACK)) { self.hands.remove(id); }
             if !self.follow(desk, id) { if let Some(h) = self.choose(desk, id, crew.len()) { self.hands.insert(id.clone(), h); } }
             if let Some(h) = self.hands.get(id) {
                 let mut act = h.act.clone();
@@ -1236,7 +1238,7 @@ mod tests {
             if dirt > 0 { b.back = ids.iter().map(|b| (b.clone(), 4500)).collect(); }
             b.plan(desk, &ids);
             let back: Vec<&Hand> = b.hands.values().filter(|h| Build::gets_steps_back(h)).collect();
-            assert_eq!(back.len(), if dirt > 0 { 0 } else { ids.len() }, "not again right away");
+            assert_eq!(back.len(), if dirt > 0 { 0 } else { 1 }, "one of them, and not again right away");
             for h in back { let Act::Build { off, leave, .. } = &h.act else { unreachable!() }; assert!(!leave && off.len() == b.parts.len() - done); }
         }
     }
