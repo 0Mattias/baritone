@@ -49,7 +49,7 @@ public class MovementPillar extends Movement {
 
     @Override
     public double calculateCost(CalculationContext context) {
-        return cost(context, src.x, src.y, src.z);
+        return cost(context, src.x, src.y, src.z, ctx != null && ctx.playerFeet().equals(dest));
     }
 
     @Override
@@ -58,6 +58,14 @@ public class MovementPillar extends Movement {
     }
 
     public static double cost(CalculationContext context, int x, int y, int z) {
+        return cost(context, x, y, z, false);
+    }
+
+    /**
+     * @param isUp Whether we're above it already. A search asks for it with the rock there that it has yet to dig out, and with
+     *             nothing to place it went up through that for free, which nobody can do once he is in there
+     */
+    static double cost(CalculationContext context, int x, int y, int z, boolean isUp) {
         BlockState fromState = context.get(x, y, z);
         Block from = fromState.getBlock();
         boolean ladder = MovementHelper.isClimbable(from);
@@ -97,7 +105,7 @@ public class MovementPillar extends Movement {
             }
             // we need to place a block where we started to jump on it
             boolean isTaken = !(from instanceof AirBlock) && !fromState.canBeReplaced();
-            boolean isPlaced = isTaken && MovementHelper.canWalkOn(context, x, y, z, fromState); // just now. whether another one may go there doesn't matter any more, and it stopped us after each
+            boolean isPlaced = isUp && isTaken && MovementHelper.canWalkOn(context, x, y, z, fromState); // just now. whether another one may go there doesn't matter any more, and it stopped us after each
             placeCost = isPlaced ? 0 : context.costOfPlacingAt(x, y, z, fromState);
             if (placeCost >= COST_INF) {
                 return COST_INF;
