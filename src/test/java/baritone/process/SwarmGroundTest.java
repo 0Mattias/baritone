@@ -679,10 +679,39 @@ public class SwarmGroundTest {
         assertEquals("less than five hearts would be left", 7, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
         this.yard.health(13);
         assertEquals(3, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
-        assertEquals(13, SwarmGround.jump(13, 20));
-        assertEquals("there may be two jumps on the way down from there", 7, SwarmGround.jump(14, 20));
-        assertEquals(7, SwarmGround.jump(5, 20));
-        assertEquals(7, SwarmGround.jump(8, 14));
+        assertEquals(13, SwarmGround.jump(13, 20, false));
+        assertEquals("there may be two jumps on the way down from there", 7, SwarmGround.jump(14, 20, false));
+        assertEquals(7, SwarmGround.jump(5, 20, false));
+        assertEquals(7, SwarmGround.jump(8, 14, false));
+    }
+
+    /**
+     * It stood on a log fourteen up on the outside of a keep, with nothing left to climb on, until the others gave up too
+     */
+    @Test
+    public void jumpsFromWhereItWouldStandForGood() throws Exception {
+        this.fill(LEFT);
+        this.yard.put(1, 77, 1, Blocks.OAK_LOG);
+        this.yard.stand(1, 78, 1);
+        final SwarmTask task = build(LEFT);
+        this.start(task);
+        final Method hopeless = SwarmGround.class.getDeclaredMethod("isHopeless", SwarmTask.class);
+        hopeless.setAccessible(true);
+        int asked = 0;
+        while (!(Boolean) hopeless.invoke(this.ground, task)) {
+            assertTrue("never says so", ++asked < 9);
+        }
+        assertEquals(14, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
+        this.yard.health(16);
+        assertEquals("less than three hearts would be left", 7, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
+        this.yard.health(20);
+        this.yard.put(1, 75, 1, Blocks.OAK_LOG); // it gets down there by itself
+        this.start(task);
+        asked = 0;
+        while (!(Boolean) hopeless.invoke(this.ground, task)) {
+            assertTrue("never says so", ++asked < 9);
+        }
+        assertEquals(7, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
     }
 
     /**
