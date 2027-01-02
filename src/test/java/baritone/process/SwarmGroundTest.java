@@ -1055,6 +1055,37 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Of nine steps in a row on the outside of a keep it took those in the middle first, and dug through the wall again at both ends for the rest
+     */
+    @Test
+    public void takesARowOnTheOutsideAwayFromItsFarEnd() {
+        this.castle(12);
+        final List<int[]> row = new ArrayList<>();
+        for (int z = 4; z <= 11; z++) {
+            this.yard.put(3, 70, z, Blocks.DIRT);
+            row.add(new int[]{3, 70, z});
+        }
+        this.yard.stand(1, 64, 3);
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(SwarmTask.build("x", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, row));
+        for (int i = 0; i < 20 && ((Set<?>) TestBaritone.get(BuilderProcess.class, this.builder, "nowDown")).isEmpty(); i++) {
+            this.builderTick(i > 0); // it finds no way to them that leaves the walls alone
+        }
+        assertEquals(Set.of(new BetterBlockPos(3, 70, 11)), TestBaritone.get(BuilderProcess.class, this.builder, "nowDown"));
+        this.yard.stand(3, 71, 9);
+        for (int i = 0; i < 5; i++) {
+            this.builderTick(false);
+        }
+        assertEquals("on its way there too", Set.of(new BetterBlockPos(3, 70, 11)), TestBaritone.get(BuilderProcess.class, this.builder, "nowDown"));
+        this.yard.put(3, 70, 11, Blocks.AIR);
+        for (int i = 0; i < 5; i++) {
+            this.builderTick(false);
+        }
+        assertEquals("then the one before it", Set.of(new BetterBlockPos(3, 70, 10)), TestBaritone.get(BuilderProcess.class, this.builder, "nowDown"));
+    }
+
+    /**
      * To a room that was closed it looked for a way all over the land, for ten seconds each time, and then went up somewhere on the outside
      */
     @Test
@@ -1068,11 +1099,12 @@ public class SwarmGroundTest {
         this.start(task);
         this.builderTick(false);
         final CalculationContext near = this.builder.new BuilderCalculationContext();
-        assertFalse(near.isTooFarOff(-17, 32));
-        assertTrue(near.isTooFarOff(-18, 8));
-        assertTrue(near.isTooFarOff(8, 33));
+        assertFalse(near.isTooFarOff(-9, 64, 24));
+        assertTrue(near.isTooFarOff(-10, 64, 8));
+        assertTrue(near.isTooFarOff(8, 64, 25));
+        assertTrue("nor up in the air", near.isTooFarOff(8, 90, 8));
         this.yard.stand(40, 64, 8);
-        assertFalse("it has to get there first", this.builder.new BuilderCalculationContext().isTooFarOff(41, 8));
+        assertFalse("it has to get there first", this.builder.new BuilderCalculationContext().isTooFarOff(41, 64, 8));
     }
 
     private void goes(final Goal goal, final BetterBlockPos to) {
