@@ -54,6 +54,10 @@ public class PillarFromWaterTest {
     }
 
     private static double pillar(BlockState... column) {
+        return pillar(false, column);
+    }
+
+    private static double pillar(boolean isUp, BlockState... column) {
         BlockStateInterface bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
             @Override
             protected BlockState getUncached(int x, int y, int z) {
@@ -75,7 +79,7 @@ public class PillarFromWaterTest {
             public double costOfPlacingAt(int x, int y, int z, BlockState current) { // as while taking down what he climbed on, see BuilderProcess
                 return current.is(Blocks.COBBLESTONE) ? ActionCosts.COST_INF : super.costOfPlacingAt(x, y, z, current);
             }
-        }, 0, FLOOR + 1, 0);
+        }, 0, FLOOR + 1, 0, isUp);
     }
 
     private static BlockState water(int level) {
@@ -114,6 +118,6 @@ public class PillarFromWaterTest {
      */
     @Test
     public void goesOnOnceTheBlockIsThere() {
-        assertTrue(pillar(Blocks.COBBLESTONE.defaultBlockState()) < ActionCosts.COST_INF);
+        assertTrue(pillar(true, Blocks.COBBLESTONE.defaultBlockState()) < ActionCosts.COST_INF);
     }
 }
