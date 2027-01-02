@@ -1,24 +1,2 @@
-# ninety-eighth run: group 40, they look for ways only around the building, and nobody digs its way down
-T-1.21.4 | versions | i66 | start 1 3 10
-T-1.21.5 | versions | i66.1.21.5 | start 1 3 10
-T-1.21.8 | versions | i66.1.21.8 | start 1 3 10
-T-1.21.10 | versions | i66.1.21.10 | start 1 3 10
-T-1.21.11 | versions | i66.1.21.11 | start 1 3 10
-T-26.1 | versions | i66.26.1 | start 1 3 10
-T-26.2 | versions | i66.26.2 | start 1 3 10
-T-castle4s | known_S7 | i66 | castle4s --seconds 3300
-T-random*2 | known_P | i66 | random --n 66 --first 2{i}00
-T-keep4s | known_S7 | i66 | keep4s
-T-hall0 | known_B5 | i66 | hall0,keep4
-T-castle0 | known_B5 | i66 | castle0 --seconds 3300
-T-houses | together | i66 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-T-holes | known_E | i66 | holes,rooms,shell,box
-T-corner | corner | i66 | --n 10
-T-keep*10 | crews | i66 | --kinds keep --limit 1000 --small
-T-round*6 | crews | i66 | --kinds round --limit 1000 --small
-T-castle*6 | crews | i66 | --kinds castle --limit 2400 --small
-T-hall*2 | crews | i66 | --kinds hall --limit 1800 --small
-T-shapes*2 | crews | i66 | --kinds dome,pyramid,round,bridge,ship --limit 1200 --small
-T-log4 | known_D7 | i66 | crew --only log9wall --modes whole --crew 4 --n 6
-T-house | known_G4 | i66 | --kinds house --crews 4 --n 10 --first 0 --minutes 45 --limit 300
-T-heap4 | known_G5 | i66 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
+# ninety-ninth run: the first flight on H1 in new worlds, each tick written down
+U-h1*8 | known_J | wall | --n 6 --only H1
