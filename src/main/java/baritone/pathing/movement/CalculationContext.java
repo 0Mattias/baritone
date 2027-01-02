@@ -384,7 +384,7 @@ public class CalculationContext {
     /**
      * Whether a way to its work, which is near, never goes that far off
      */
-    public boolean isTooFarOff(int x, int z) {
+    public boolean isTooFarOff(int x, int y, int z) {
         return false;
     }
 

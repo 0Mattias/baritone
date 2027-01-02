@@ -174,6 +174,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int TURNED_TICKS = 40;
     private static final int TURNED_STANDS = 12;
     private static final int FAR_OFF = 16;
+    private static final int ABOVE_ALL = 3;
+    private static final int A_ROW = 4;
     private static final double OPENS_AGAIN = 4; // the last steps lie all over a keep, and on their way from one to the next they went down through floor after floor. somebody had to come back to each of those holes
     private static final int IN_VAIN_TICKS = 400;
     private static final int MAX_AT_ONCE = 8;
@@ -361,6 +363,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean stepsWait = true; // until there's no way to those
     private boolean someStepsWait;
     private Set<BetterBlockPos> laterDown = Collections.emptySet(); // of a part's steps, see goesFromTheTop
+    private List<BetterBlockPos> rowsFrom = Collections.emptyList(); // where it has begun with those that hang in a row
     private Set<BetterBlockPos> nowDown = Collections.emptySet();
     private final Set<BetterBlockPos> noWayDown = new HashSet<>(); // that he found no way to when it was their turn
     private boolean digsToSteps; // as there's no way to any of them without going through what's built
@@ -673,6 +676,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.lastHoles = null;
         this.mayShutIn = false;
         this.noWayForPart = false;
+        rowsFrom = Collections.emptyList();
         laterDown = Collections.emptySet();
         nowDown = Collections.emptySet();
         noWayDown.clear();
@@ -4851,6 +4855,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             int top = some.stream().mapToInt(pos -> pos.y).max().getAsInt();
             nowDown = some.stream().filter(pos -> pos.y > top - STEPS_AT_ONCE).collect(Collectors.toSet());
+            if (tidies && partOf != null) {
+                nowDown = farEndsOfRows(nowDown);
+            }
         }
         laterDown = new HashSet<>(steps);
         laterDown.removeAll(nowDown);
@@ -4858,6 +4865,48 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (tidies && digsToSteps && ticksOpenForSteps <= MAX_TICKS_OPEN_FOR_STEPS) {
             digsFor.addAll(nowDown); // or he'd turn round in the hole that he has just made, to close it from outside
         }
+    }
+
+    /**
+     * Nine steps hung in a row on the outside of a keep. It came out through a hole in the middle, took the ones beside it, and had to open
+     * the wall again at both ends for the rest. So it goes out to an end first, and back in over what's left
+     */
+    private Set<BetterBlockPos> farEndsOfRows(Set<BetterBlockPos> steps) {
+        Set<BetterBlockPos> free = new HashSet<>(steps);
+        Set<BetterBlockPos> first = new HashSet<>();
+        List<BetterBlockPos> chosen = new ArrayList<>();
+        for (BetterBlockPos start : steps) {
+            if (!free.remove(start)) {
+                continue;
+            }
+            List<BetterBlockPos> row = new ArrayList<>(List.of(start));
+            List<BetterBlockPos> ends = new ArrayList<>();
+            for (int i = 0; i < row.size(); i++) {
+                int beside = 0;
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    BetterBlockPos next = new BetterBlockPos(row.get(i).relative(side));
+                    beside += steps.contains(next) ? 1 : 0;
+                    if (free.remove(next)) {
+                        row.add(next);
+                    }
+                }
+                if (beside < 2) {
+                    ends.add(row.get(i));
+                }
+            }
+            if (row.size() < A_ROW || ends.isEmpty() || !row.stream().allMatch(pos -> partOf.isOutOfTheWalls(pos.x, pos.y, pos.z))) {
+                first.addAll(row);
+                continue;
+            }
+            // the same one on the way there, and then the one that was beside it
+            BetterBlockPos feet = ctx.playerFeet();
+            BetterBlockPos end = ends.stream().filter(pos -> rowsFrom.stream().anyMatch(before -> before.distSqr(pos) <= 2)).findFirst()
+                    .orElseGet(() -> ends.stream().max(Comparator.comparingDouble(pos -> pos.distSqr(feet))).get());
+            first.add(end);
+            chosen.add(end);
+        }
+        rowsFrom = chosen;
+        return first;
     }
 
     /**
@@ -8239,7 +8288,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.originX = origin.getX();
             this.originY = origin.getY();
             this.originZ = origin.getZ();
-            AABB all = new AABB(originX, Integer.MIN_VALUE, originZ, originX + schematic.widthX(), Integer.MAX_VALUE, originZ + schematic.lengthZ()).inflate(FAR_OFF, 0, FAR_OFF);
+            int far = tidies ? FAR_OFF / 2 : FAR_OFF;
+            AABB all = new AABB(originX, Integer.MIN_VALUE, originZ, originX + schematic.widthX(), originY + schematic.heightY() + ABOVE_ALL, originZ + schematic.lengthZ()).inflate(far, 0, far);
             this.around = part && all.contains(Vec3.atCenterOf(ctx.playerFeet())) ? all : null;
             this.mayBreakKept = BuilderProcess.this.mayBreakKept;
             // up to the roof through the last hole and the ceiling, that would only be the next one
@@ -8431,8 +8481,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
 
         @Override
-        public boolean isTooFarOff(int x, int z) {
-            return around != null && !around.contains(x + 0.5, 0, z + 0.5);
+        public boolean isTooFarOff(int x, int y, int z) {
+            return around != null && !around.contains(x + 0.5, y, z + 0.5);
         }
 
         @Override
