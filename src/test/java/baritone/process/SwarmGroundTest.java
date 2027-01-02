@@ -860,6 +860,27 @@ public class SwarmGroundTest {
         }
     }
 
+    /**
+     * Two of them stood below the same hole in a ceiling, each where it can't be filled from, and each waited for the other to get out
+     * of the way. In a keep that took more than a minute
+     */
+    @Test
+    public void waitsForSomebodyBesideItOnlyForAWhile() throws ReflectiveOperationException {
+        this.yard.inventory.items.set(20, new ItemStack(Items.STONE, 1));
+        PathingCommand command = this.buildOne(Blocks.STONE.defaultBlockState());
+        final BetterBlockPos stand = new BetterBlockPos(7, 64, 8);
+        this.yard.someoneInTheWayAt("Alpha", 8.5, 64, 6.5);
+        final Method notFrom = Arrays.stream(BuilderProcess.class.getDeclaredMethods()).filter(method -> method.getName().equals("notFrom")).findFirst().get();
+        notFrom.setAccessible(true);
+        for (int wait = 0; wait < 5; wait++) {
+            assertTrue("who is there may go on: " + command.goal, command.goal.isInGoal(stand.x, stand.y, stand.z));
+            notFrom.invoke(this.builder, ((PathingCommandContext) command).desiredCalcContext, stand);
+            command = this.builderTick(false);
+        }
+        assertFalse("nobody goes: " + command.goal, command.goal.isInGoal(stand.x, stand.y, stand.z));
+        assertTrue("from another side: " + command.goal, command.goal.isInGoal(9, 64, 8));
+    }
+
     private static BlockState slab(final SlabType type) {
         return Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, type);
     }
@@ -936,11 +957,51 @@ public class SwarmGroundTest {
         final Goal first = this.builderTick(false).goal;
         final Goal second = this.builderTick(true).goal;
         assertEquals("the same, but straight for it", 3 * first.heuristic(0, 64, 0), second.heuristic(0, 64, 0), 1e-6);
+        final Goal third = this.builderTick(true).goal;
+        assertEquals("even more so", 15 * first.heuristic(0, 64, 0), third.heuristic(0, 64, 0), 1e-6);
         String goal = this.builderTick(true).goal + "";
         assertFalse(goal, goal.contains("GoalBreak"));
         assertTrue(goal, goal.contains("GoalAdjacent"));
         goal = this.builderTick(true).goal + "";
         assertTrue("not even through a wall: " + goal, goal.contains("GoalBreak"));
+    }
+
+    /**
+     * To a step on the outside of a round tower the search looked at all the land around, and then gave the way to what was nearest, inside
+     * and up. From there it was no nearer, so it took its steps down again, for ten minutes
+     */
+    @Test
+    public void looksStraightForTheLastOneWhenAWayEndsShortOfIt() {
+        this.yard.put(8, 70, 8, Blocks.DIRT);
+        this.yard.inventory.setItem(0, new ItemStack(Items.DIRT, 5));
+        this.yard.stand(4, 64, 8);
+        this.yard.file("air.schem", new BlockState[][][]{{{Blocks.AIR.defaultBlockState()}}});
+        this.start(SwarmTask.build("w", "air.schem", new int[]{8, 70, 8}, new SwarmBox(4, 64, 4, 12, 72, 12), null, List.of()));
+        final Goal first = this.builderTick(false).goal;
+        this.goes(first, new BetterBlockPos(7, 64, 8));
+        final Goal second = this.builderTick(false).goal;
+        assertEquals("straight for it", 3 * first.heuristic(0, 64, 0), second.heuristic(0, 64, 0), 1e-6);
+        assertEquals("the old way says nothing about that", second, this.builderTick(false).goal);
+        this.goes(second, new BetterBlockPos(7, 64, 8));
+        final Goal third = this.builderTick(false).goal;
+        assertEquals("even more so", 15 * first.heuristic(0, 64, 0), third.heuristic(0, 64, 0), 1e-6);
+        this.goes(third, new BetterBlockPos(8, 69, 7));
+        assertEquals("that one gets there", third, this.builderTick(false).goal);
+    }
+
+    private void goes(final Goal goal, final BetterBlockPos to) {
+        final PathExecutor path = TestBaritone.allocate(PathExecutor.class);
+        final IPath way = (IPath) Proxy.newProxyInstance(IPath.class.getClassLoader(), new Class<?>[]{IPath.class}, (proxy, method, args) -> switch (method.getName()) {
+            case "getGoal" -> goal;
+            case "getDest" -> to;
+            case "positions" -> List.of(new BetterBlockPos(4, 64, 8), to);
+            case "movements" -> List.of();
+            case "equals" -> proxy == args[0];
+            case "hashCode" -> 1;
+            default -> null;
+        });
+        TestBaritone.set(PathExecutor.class, path, "path", way);
+        TestBaritone.set(PathingBehavior.class, this.yard.baritone.getPathingBehavior(), "current", path);
     }
 
     /**
