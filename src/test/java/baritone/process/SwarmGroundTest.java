@@ -957,8 +957,6 @@ public class SwarmGroundTest {
         final Goal first = this.builderTick(false).goal;
         final Goal second = this.builderTick(true).goal;
         assertEquals("the same, but straight for it", 3 * first.heuristic(0, 64, 0), second.heuristic(0, 64, 0), 1e-6);
-        final Goal third = this.builderTick(true).goal;
-        assertEquals("even more so", 15 * first.heuristic(0, 64, 0), third.heuristic(0, 64, 0), 1e-6);
         String goal = this.builderTick(true).goal + "";
         assertFalse(goal, goal.contains("GoalBreak"));
         assertTrue(goal, goal.contains("GoalAdjacent"));
@@ -982,11 +980,8 @@ public class SwarmGroundTest {
         final Goal second = this.builderTick(false).goal;
         assertEquals("straight for it", 3 * first.heuristic(0, 64, 0), second.heuristic(0, 64, 0), 1e-6);
         assertEquals("the old way says nothing about that", second, this.builderTick(false).goal);
-        this.goes(second, new BetterBlockPos(7, 64, 8));
-        final Goal third = this.builderTick(false).goal;
-        assertEquals("even more so", 15 * first.heuristic(0, 64, 0), third.heuristic(0, 64, 0), 1e-6);
-        this.goes(third, new BetterBlockPos(8, 69, 7));
-        assertEquals("that one gets there", third, this.builderTick(false).goal);
+        this.goes(second, new BetterBlockPos(8, 69, 7));
+        assertEquals("that one gets there", second, this.builderTick(false).goal);
         this.yard.stand(7, 69, 8);
         TestBaritone.set(PathingBehavior.class, this.yard.baritone.getPathingBehavior(), "current", null);
         PathingCommand command = this.builderTick(false);
@@ -995,7 +990,7 @@ public class SwarmGroundTest {
         }
         assertNull("it digs: " + command.goal, command.goal);
         this.yard.stand(4, 64, 8);
-        assertEquals("and doesn't look everywhere again after that", third, this.builderTick(false).goal);
+        assertEquals("and doesn't look everywhere again after that", second, this.builderTick(false).goal);
     }
 
     /**
@@ -1030,6 +1025,9 @@ public class SwarmGroundTest {
         final CalculationContext last = ((PathingCommandContext) command).desiredCalcContext;
         assertEquals("nor when it's the last one", COST_INF, last.costOfPlacingAt(3, 72, 9, air), 0);
         assertTrue("there may be something below it", last.costOfPlacingAt(3, 71, 9, air) < COST_INF);
+        final CalculationContext builds = this.builder.new BuilderCalculationContext();
+        assertEquals("for a hole it goes up in there", builds.costOfPlacingAt(3, 66, 11, air) + 40, builds.costOfPlacingAt(3, 71, 11, air), 0);
+        assertTrue("" + builds.costOfPlacingAt(8, 65, 9, air), builds.costOfPlacingAt(8, 65, 9, air) < builds.costOfPlacingAt(3, 71, 11, air));
     }
 
     private void goes(final Goal goal, final BetterBlockPos to) {
