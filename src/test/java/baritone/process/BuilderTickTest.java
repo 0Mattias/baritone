@@ -1671,6 +1671,48 @@ public class BuilderTickTest {
         assertFalse(builder.isActive());
     }
 
+    /**
+     * With a server that isn't next door he let go of each of them right after the first blow, until that was answered, and began anew. So
+     * after twenty seconds of that all of them stayed
+     */
+    @Test
+    public void goesOnDiggingWhileTheServerHasNotAnsweredYet() {
+        BetterBlockPos low = new BetterBlockPos(11, 64, 3);
+        doneWithFooting(low);
+        standAt(10, 64, 3);
+        lookingAt = low;
+        for (int i = 1; i <= 5; i++) {
+            baritone.getPathingBehavior().getPlacedBlocks().onAsking(i);
+            builder.onTick(false, true);
+            assertTrue("lets go of it in tick " + i, clicks());
+        }
+        put(low.x, low.y, low.z, Blocks.AIR);
+        builder.onTick(false, true);
+        assertTrue("it may come back", builder.isActive());
+        put(low.x, low.y, low.z, Blocks.DIRT);
+        baritone.getPathingBehavior().getPlacedBlocks().onAnswer(4);
+        builder.onTick(false, true);
+        assertTrue("which is how it is without an answer to the last one", builder.isActive());
+        put(low.x, low.y, low.z, Blocks.AIR);
+        baritone.getPathingBehavior().getPlacedBlocks().onAnswer(5);
+        builder.onTick(false, true);
+        assertSays("Done building");
+        assertFalse(builder.isActive());
+    }
+
+    /**
+     * He was on a way up when he began to take away what was left. What that still put down nobody knew of, and a pillar stayed
+     */
+    @Test
+    public void alsoTakesAwayWhatAWayStillPutsDownThatWasOnBefore() {
+        BetterBlockPos low = new BetterBlockPos(11, 64, 3);
+        doneWithFooting(low);
+        BetterBlockPos late = new BetterBlockPos(14, 64, 3);
+        put(late.x, late.y, late.z, Blocks.DIRT);
+        builder.onFooting(late);
+        assertTrue(((java.util.Map<?, ?>) TestBaritone.get(BuilderProcess.class, builder, "footing")).containsKey(late));
+    }
+
     // whether it ends with all of it still there
     private void assertLeaves(int blocks) {
         for (int tick = 0; tick < 20 && builder.isActive(); tick++) {
