@@ -1,1 +1,1 @@
-1da75fb549077e35aad871fde2b3182583b288b1 claude/building-lab-controller-9, all of them pick up what lies around, nobody steps aside into the air, and the last steps are shared out again only when they are fewer
+c7d0b6ba118d815a9dc92f4fa4f4a139066dd75f claude/building-lab-controller-10, as 9, and the idle ones take some of the last few steps too
