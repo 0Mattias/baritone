@@ -1021,7 +1021,15 @@ public class SwarmGroundTest {
         for (int y = 64; y < 72; y++) {
             assertTrue("no way up at " + y, walk.costOfPlacingAt(3, y, 8, air) < COST_INF);
         }
-        assertEquals("but not along the wall", COST_INF, walk.costOfPlacingAt(3, 71, 11, air), 0);
+        assertEquals("but not along the wall", COST_INF, walk.costOfPlacingAt(3, 72, 9, air), 0);
+        assertEquals("nor further off", COST_INF, walk.costOfPlacingAt(3, 71, 11, air), 0);
+        this.yard.put(8, 66, 8, air.getBlock());
+        for (int i = 0; i < 10; i++) {
+            command = this.builderTick(i == 5);
+        }
+        final CalculationContext last = ((PathingCommandContext) command).desiredCalcContext;
+        assertEquals("nor when it's the last one", COST_INF, last.costOfPlacingAt(3, 72, 9, air), 0);
+        assertTrue("there may be something below it", last.costOfPlacingAt(3, 71, 9, air) < COST_INF);
     }
 
     private void goes(final Goal goal, final BetterBlockPos to) {
@@ -2375,7 +2383,7 @@ public class SwarmGroundTest {
     }
 
     private boolean mayClimbTo(final PathingCommand command, final int y) {
-        return command instanceof final PathingCommandContext there && (Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown") && there.desiredCalcContext.costOfPlacingAt(3, y, 8, Blocks.AIR.defaultBlockState()) < COST_INF;
+        return command instanceof final PathingCommandContext there && (Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown") && List.of(new BlockPos(3, y, 8), new BlockPos(6, y, 6)).stream().anyMatch(pos -> there.desiredCalcContext.costOfPlacingAt(pos.getX(), y, pos.getZ(), Blocks.AIR.defaultBlockState()) < COST_INF);
     }
 
     private void stopsOnTheWay(final Goal goal, final BetterBlockPos end) {
