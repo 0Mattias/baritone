@@ -17,6 +17,7 @@
 
 package baritone.process;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.ChestBlock;
@@ -1120,7 +1121,7 @@ public class SwarmGroundTest {
      * To a room that was closed it looked for a way all over the land, for ten seconds each time, and then went up somewhere on the outside
      */
     @Test
-    public void looksForAWayToItsWorkOnlyAroundThere() {
+    public void looksForAWayToItsWorkOnlyAroundThere() throws ReflectiveOperationException {
         this.castle(12);
         final SwarmTask task = SwarmTask.build("x", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, List.of(new int[]{8, 66, 8}));
         this.yard.put(8, 66, 8, Blocks.DIRT);
@@ -1129,11 +1130,14 @@ public class SwarmGroundTest {
         this.ground.quiet();
         this.start(task);
         this.builderTick(false);
-        final CalculationContext near = this.builder.new BuilderCalculationContext();
-        assertFalse(near.isTooFarOff(-9, 64, 24));
-        assertTrue(near.isTooFarOff(-10, 64, 8));
-        assertTrue(near.isTooFarOff(8, 64, 25));
-        assertTrue("nor up in the air", near.isTooFarOff(8, 90, 8));
+        final Method onFoot = BuilderProcess.class.getDeclaredMethod("walkOnly", LongOpenHashSet.class);
+        onFoot.setAccessible(true);
+        for (final CalculationContext near : List.of(this.builder.new BuilderCalculationContext(), (CalculationContext) onFoot.invoke(this.builder, new LongOpenHashSet()))) { // it came down for a last step and looked at everything as far as it could see
+            assertFalse(near.isTooFarOff(-9, 64, 24));
+            assertTrue(near.isTooFarOff(-10, 64, 8));
+            assertTrue(near.isTooFarOff(8, 64, 25));
+            assertTrue("nor up in the air", near.isTooFarOff(8, 90, 8));
+        }
         this.yard.stand(40, 64, 8);
         assertFalse("it has to get there first", this.builder.new BuilderCalculationContext().isTooFarOff(41, 64, 8));
     }

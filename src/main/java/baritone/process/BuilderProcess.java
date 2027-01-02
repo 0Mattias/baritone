@@ -4148,6 +4148,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return walkOnly(mayGo, null, false);
     }
 
+    /**
+     * @return Where the ways of one of several go, or {@code null} when it's somewhere else
+     */
+    private AABB waysAround() {
+        int far = tidies ? FAR_OFF / 2 : FAR_OFF;
+        AABB all = new AABB(origin.getX(), Integer.MIN_VALUE, origin.getZ(), origin.getX() + schematic.widthX(), origin.getY() + schematic.heightY() + ABOVE_ALL, origin.getZ() + schematic.lengthZ()).inflate(far, 0, far);
+        return part && all.contains(Vec3.atCenterOf(ctx.playerFeet())) ? all : null;
+    }
+
     private CalculationContext walkOnly(LongOpenHashSet mayGo, BuilderCalculationContext mayClimbBeside, boolean mayOpen) {
         LongOpenHashSet placed = mayOpen ? new LongOpenHashSet(ours) : null; // the search runs beside the game
         PlanTops above = keepsStepsInPlan() ? planTops() : null;
@@ -4160,6 +4169,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         boolean keepsOff = mayClimbBeside != null && mayClimbBeside.keepsOffTheWalls;
         boolean onlyRightBelow = keepsOff || plan != null && mayDrop && !mayBreakKept;
         int aside = keepsOff ? 0 : 1; // there may be a walk or a lower roof below it
+        // on foot to one of the last steps it looked at all the land that there was, and then took the way for one that goes on beyond that
+        AABB around = waysAround();
         List<BetterBlockPos> hangOutThere = plan == null ? Collections.emptyList() : climbsFor.stream().filter(pos -> plan.isHighOutside(pos.x, pos.y, pos.z)).collect(Collectors.toList());
         return new CalculationContext(baritone, true) {
             @Override
@@ -4184,6 +4195,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             @Override
             public boolean digsDown(int x, int y, int z, BlockState current) {
                 return !isPart || current.getBlock() instanceof AirBlock || mayGo.contains(BetterBlockPos.longHash(x, y, z));
+            }
+
+            @Override
+            public boolean isTooFarOff(int x, int y, int z) {
+                return around != null && !around.contains(x + 0.5, y, z + 0.5);
             }
 
             @Override
@@ -8300,9 +8316,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.originX = origin.getX();
             this.originY = origin.getY();
             this.originZ = origin.getZ();
-            int far = tidies ? FAR_OFF / 2 : FAR_OFF;
-            AABB all = new AABB(originX, Integer.MIN_VALUE, originZ, originX + schematic.widthX(), originY + schematic.heightY() + ABOVE_ALL, originZ + schematic.lengthZ()).inflate(far, 0, far);
-            this.around = part && all.contains(Vec3.atCenterOf(ctx.playerFeet())) ? all : null;
+            this.around = waysAround();
             this.mayBreakKept = BuilderProcess.this.mayBreakKept;
             // up to the roof through the last hole and the ceiling, that would only be the next one
             this.keepsAll = closesFromOutside && !mayBreakKept;
