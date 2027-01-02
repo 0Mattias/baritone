@@ -47,6 +47,7 @@ public final class SwarmLimits {
     private final int fall;
     private final Plan ground;
     private final Plan free;
+    private final SwarmBox under;
 
     /**
      * @param off  parts that others are at work on. nothing there is dug away, and nothing is put there
@@ -54,30 +55,31 @@ public final class SwarmLimits {
      * @param plan what isn't dug away because it's right, or {@code null}
      */
     public SwarmLimits(final List<SwarmBox> off, final SwarmBox site, final Plan plan) {
-        this(off.toArray(new SwarmBox[0]), site, plan, 0, null, null);
+        this(off.toArray(new SwarmBox[0]), site, plan, 0, null, null, null);
     }
 
-    private SwarmLimits(final SwarmBox[] off, final SwarmBox site, final Plan plan, final int fall, final Plan ground, final Plan free) {
+    private SwarmLimits(final SwarmBox[] off, final SwarmBox site, final Plan plan, final int fall, final Plan ground, final Plan free, final SwarmBox under) {
         this.off = off;
         this.site = site;
         this.plan = plan;
         this.fall = fall;
         this.ground = ground;
         this.free = free;
+        this.under = under;
     }
 
     /**
      * The same, but it may jump down this far, even if that hurts a little
      */
     SwarmLimits falling(final int blocks) {
-        return new SwarmLimits(this.off, this.site, this.plan, blocks, this.ground, this.free);
+        return new SwarmLimits(this.off, this.site, this.plan, blocks, this.ground, this.free, this.under);
     }
 
     /**
      * The same, but it digs in there only when any other way is much longer, because nobody fills that in again
      */
     SwarmLimits sparing(final Plan ground) {
-        return new SwarmLimits(this.off, this.site, this.plan, this.fall, ground, this.free);
+        return new SwarmLimits(this.off, this.site, this.plan, this.fall, ground, this.free, this.under);
     }
 
     /**
@@ -86,7 +88,15 @@ public final class SwarmLimits {
      * come somebody had put dirt, and whoever came with the post dug it out of the finished wall below that
      */
     SwarmLimits climbing(final Plan free) {
-        return new SwarmLimits(this.off, this.site, this.plan, this.fall, this.ground, free);
+        return new SwarmLimits(this.off, this.site, this.plan, this.fall, this.ground, free, this.under);
+    }
+
+    /**
+     * The same, but above that it puts nothing. With no other way two of them built a bridge from one tower of a castle to the other, in the
+     * air above all of it. Nobody looks for steps up there, so seven of them stayed
+     */
+    SwarmLimits under(final SwarmBox building) {
+        return new SwarmLimits(this.off, this.site, this.plan, this.fall, this.ground, this.free, building);
     }
 
     /**
@@ -120,6 +130,9 @@ public final class SwarmLimits {
     }
 
     public boolean mayPlace(final int x, final int y, final int z) {
+        if (this.under != null && y > this.under.maxY && this.under.has(x, this.under.maxY, z)) {
+            return false;
+        }
         return (this.site == null || this.site.has(x, y, z)) && (this.free == null ? !this.isOff(x, y, z) : this.free.isRight(x, y, z, Blocks.AIR.defaultBlockState()));
     }
 
