@@ -4273,6 +4273,38 @@ public class SwarmGroundTest {
         assertFalse("looking is no work", this.ground.isWorking());
     }
 
+    /**
+     * What has fallen down everybody can pick up, so it says how many of those there are beside what has to be dug out
+     */
+    @Test
+    public void saysHowManyOnlyLieAround() {
+        this.fill(new SwarmBox(6, 64, 6, 9, 66, 9));
+        this.yard.put(5, 64, 5, Blocks.DIRT);
+        this.yard.stand(3, 64, 3);
+        final JsonObject all = what("house.schem", "[6,64,6]", "[[4,64,4],[11,67,11]]");
+        this.ground.ask(1, all); // what lies there when it first comes is somebody's
+        final List<JsonObject> answers = new ArrayList<>();
+        for (int i = 1; i <= 2; i++) {
+            final int asked = i;
+            await(() -> {
+                this.ground.tick();
+                final JsonObject answer = this.ground.answer();
+                if (answer != null) {
+                    answers.add(answer.getAsJsonObject("what"));
+                }
+                return answers.size() == asked;
+            });
+            if (i == 1) {
+                this.yard.drop(new ItemStack(Items.DIRT), 11.5, 64, 11.5);
+                this.yard.drop(new ItemStack(Items.DIRT), 4.5, 64, 11.5);
+                this.ground.ask(2, all);
+            }
+        }
+        assertFalse(answers.get(0).has("lying"));
+        assertEquals(2, answers.get(1).get("lying").getAsInt());
+        assertEquals(answers.get(0).get("extra").getAsInt() + 2, answers.get(1).get("extra").getAsInt());
+    }
+
     @Test
     public void noPlan() {
         assertEquals("has no plan called castle.schem", this.ground.begin(SwarmTask.build("w", "castle.schem", CORNER, LEFT, null, List.of())));
