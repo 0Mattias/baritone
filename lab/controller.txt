@@ -1,1 +1,1 @@
-dffb0bbd2eb104ca435da7dc4a01cad2a2a5f119 claude/building-lab-controller-9, all of them pick up what lies around, and nobody steps aside into the air
+1da75fb549077e35aad871fde2b3182583b288b1 claude/building-lab-controller-9, all of them pick up what lies around, nobody steps aside into the air, and the last steps are shared out again only when they are fewer
