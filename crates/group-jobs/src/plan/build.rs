@@ -129,6 +129,9 @@ pub struct Build {
     helped: BTreeSet<String>,
     /// Whether everybody has taken its own steps away before the first look.
     swept: bool,
+    /// Whether all of a big build has been looked at for gaps before they take away what they climbed on. On their way somebody had opened walls that were
+    /// done, and that came to light only after they had cleared up. So they climbed up to those eight again, and cleared up once more.
+    fills: bool,
     /// Each knows only its own steps, and alone those are no stairs. So all of them are asked, and the one that is highest takes
     /// away everybody's, down from room to room. The others stay where they are: there are no stairs down from a roof, and looking for
     /// a way they dug through it.
@@ -199,7 +202,7 @@ const NO_ANSWER: u32 = 6;
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
         let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, ways: 0, last: u32::MAX, asked: None, only: None, lying: 0, saw: None, zone: None, no: vec![], promised: None }] } else { split(&site, &cut) };
-        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, sharers: vec![], failed: BTreeSet::new(), shared_at: 0, shared: 0, shared_with: u32::MAX, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
+        Build { fills: false, site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, sharers: vec![], failed: BTreeSet::new(), shared_at: 0, shared: 0, shared_with: u32::MAX, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -258,7 +261,7 @@ impl Build {
             // One that only takes away what it has climbed on leaves what is missing to all of them, see `seen`.
             if p.only.is_some() && !r.need.is_empty() { self.worked = true; }
             p.need = Some(if p.only.is_some() { Goods::new() } else { r.need.clone() });
-            p.extra = r.extra;
+            p.extra = if self.fills && self.round == 0 && !self.swept { 0 } else { r.extra };
         }
         if matches!(on, On::NotYet | On::Going) { return true; }
         let (task, chest) = (h.task, h.chest);
@@ -655,8 +658,7 @@ impl Job for Build {
                 // This was only about what one of them has climbed on. If a block is gone, all of them look for that together.
                 if p.only.is_some() && !need.is_empty() { self.worked = true; }
                 p.need = Some(if p.only.is_some() { Goods::new() } else { need.clone() });
-                p.extra = *extra;
-                p.lying = *lying;
+                (p.extra, p.lying) = if self.fills && self.round == 0 && !self.swept { (0, 0) } else { (*extra, *lying) };
                 p.saw = Some(bot.into());
             }
         }
@@ -736,8 +738,13 @@ impl Job for Build {
             let short = self.missing(&got);
             if self.better.is_none() { self.short = short.clone(); }
             // Whoever looks first sees only its own steps, and the others' would come to light one round after the other.
-            let first = self.round == 0 && !self.cut.all && !std::mem::replace(&mut self.swept, true) && self.climbed.len() > 1;
-            let stage = if first {
+            let gaps = self.big() && self.round == 0 && !self.cut.all && !self.swept && self.climbed.len() > 1 && !std::mem::replace(&mut self.fills, true);
+            let first = !gaps && self.round == 0 && !self.cut.all && !std::mem::replace(&mut self.swept, true) && self.climbed.len() > 1;
+            let stage = if gaps {
+                self.parts = tiles(&self.site, false);
+                Stage::Going("looking for gaps".into())
+            }
+            else if first {
                 self.sweep(desk);
                 (self.gathers, self.steps) = (self.site.want.len() > LARGE, BTreeSet::new());
                 // Whoever can't get to one of them is asked again at the end, so nobody waits long for that now.
@@ -1128,6 +1135,24 @@ mod tests {
             if !able { b.parts[0].no.push(ids[0].clone()); }
             let hand = b.choose(desk, &ids[0], 2);
             assert_eq!(hand.is_some_and(|h| matches!(h.act, Act::Put { .. })), puts, "the other one lacks {lacks}, and it could do it itself: {able}");
+        }
+    }
+    #[test]
+    fn fills_the_gaps_before_it_clears_up() {
+        use crate::yard::{Wire, plays, world::Block};
+        for seed in 1..5 {
+            let (mut y, s) = plays::stocked(designs::hall, 4, seed, Wire::default());
+            y.warm_up();
+            let id = y.boss.add("build", Build::new(s.clone(), Cut::for_crew(s.want.len(), 4)), None).unwrap();
+            let low: Vec<Pos> = s.want.keys().filter(|p| p.y == s.area.min.y + 1).take(3).copied().collect();
+            let half = y.run(plays::MOST, |y| s.want.keys().filter(|p| y.world.get(**p) != Block::Air).count() * 3 > s.want.len() * 2);
+            assert!(half.is_some(), "{seed}");
+            for p in &low { y.world.set(*p, Block::Air); } // somebody came through there
+            let says = |y: &crate::yard::Yard, what: &str| matches!(y.boss.stage(id), Some(Stage::Going(t)) if t == what);
+            assert!(y.run(plays::MOST, |y| says(y, "looking for what they climbed on")).is_some(), "{seed}");
+            assert!(s.want.keys().all(|p| y.world.get(*p) != Block::Air), "{seed}: {:?}", s.want.keys().filter(|p| y.world.get(**p) == Block::Air).collect::<Vec<_>>());
+            assert!(y.run(plays::MOST, |y| plays::over(y, id)).is_some(), "{seed}: hangs");
+            assert!(plays::right(&y, &s), "{seed}: {:?}", y.boss.stage(id));
         }
     }
     #[test]
