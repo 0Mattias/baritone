@@ -785,6 +785,37 @@ public class SwarmGroundTest {
     }
 
     /**
+     * It went up in the loft to the last hole in a roof, and out through that, and closed it from above with its steps still in there. Then it had
+     * the roof open again for those
+     */
+    @Test
+    public void goesUpOnTheOutsideForAHoleThatItClosesFromThere() throws ReflectiveOperationException {
+        this.castle(12);
+        this.yard.put(8, 66, 5, Blocks.AIR);
+        this.yard.put(8, 66, 8, Blocks.DIRT);
+        this.yard.stand(1, 64, 1);
+        this.start(SwarmTask.build("x", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, List.of(new int[]{8, 66, 8})));
+        this.builderTick(false);
+        final BlockState air = Blocks.AIR.defaultBlockState();
+        for (final boolean out : new boolean[]{true, false}) {
+            final Class<?> type = Class.forName("baritone.process.BuilderProcess$WayIn");
+            final Object way = TestBaritone.allocate(type);
+            TestBaritone.set(type, way, "pos", new BetterBlockPos(8, 66, 5));
+            TestBaritone.set(type, way, "stand", new BetterBlockPos(8, 66, out ? 4 : 6));
+            TestBaritone.set(type, way, "against", Direction.DOWN);
+            TestBaritone.set(type, way, "takeOut", Set.of());
+            TestBaritone.set(BuilderProcess.class, this.builder, "wayIn", way);
+            TestBaritone.set(BuilderProcess.class, this.builder, "takenOut", new LongOpenHashSet());
+            final Method goes = BuilderProcess.class.getDeclaredMethod("goesIn", BuilderProcess.BuilderCalculationContext.class, boolean.class, boolean.class);
+            goes.setAccessible(true);
+            final CalculationContext walk = ((PathingCommandContext) goes.invoke(this.builder, this.builder.new BuilderCalculationContext(), false, true)).desiredCalcContext;
+            final double outside = walk.costOfPlacingAt(8, 65, 3, air);
+            final double inside = walk.costOfPlacingAt(8, 65, 7, air);
+            assertTrue(out + " " + outside + " " + inside, out == outside + 100 < inside);
+        }
+    }
+
+    /**
      * The lawn around the house counted as steps, since grass may have grown on those. Whoever stood on it was sent away, and the one on the step stayed
      */
     @Test
