@@ -1593,6 +1593,35 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Out in the sun dirt turns into grass after a while, and it stayed there
+     */
+    @Test
+    public void takesDownAStepThatGrassHasGrownOn() {
+        final BlockState[][][] cube = new BlockState[3][3][3];
+        for (int x = 0; x < 3; x++) {
+            for (int y = 0; y < 3; y++) {
+                for (int z = 0; z < 3; z++) {
+                    cube[x][z][y] = Blocks.OAK_PLANKS.defaultBlockState();
+                    this.yard.put(8 + x, 64 + y, 8 + z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        this.yard.file("cube.schem", cube);
+        this.yard.put(7, 65, 9, Blocks.DIRT);
+        this.yard.put(6, 65, 9, Blocks.GRASS_BLOCK); // nobody has put that there
+        this.yard.stand(1, 64, 9);
+        this.start(SwarmTask.build("x", "cube.schem", new int[]{8, 64, 8}, new SwarmBox(5, 64, 5, 13, 69, 13), null, List.of(), false, List.of(new int[]{7, 65, 9})));
+        PathingCommand command = this.builderTick(false);
+        this.yard.put(7, 65, 9, Blocks.GRASS_BLOCK);
+        for (int tick = 0; tick < 5; tick++) {
+            command = this.builderTick(false);
+            assertTrue("it says that it's done", this.builder.isActive());
+        }
+        assertNotNull(command.goal);
+        assertTrue("" + command.goal, command.goal.toString().contains("x=7,y=65,z=9") && !command.goal.toString().contains("x=6,y=65,z=9"));
+    }
+
+    /**
      * Two logs on top of each other in the corner of a keep, and all around both the walls stood. Each was open only to the other one, so neither
      * counted as closed in, and four said one after the other that it can't be done
      */
