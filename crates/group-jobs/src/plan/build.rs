@@ -398,7 +398,7 @@ impl Build {
             if desk.now - *self.idle.entry(id.into()).or_insert(desk.now) > IDLE {
                 if self.may_go_back(desk, id, false) { return Some(self.goes_back(desk, id, false)); }
                 // What it has picked up is for those who have none.
-                if self.gets_down(here) && self.round == 0 && !self.swept && self.big() && have(&bag, SCAFFOLD) > SCAFFOLD_LEAST && have(&free, SCAFFOLD) == 0
+                if self.gets_down(here) && (self.round > 0 || !self.swept) && self.big() && have(&bag, SCAFFOLD) > SCAFFOLD_LEAST && have(&free, SCAFFOLD) == 0
                     && self.hands.iter().any(|(b, h)| b != id && h.part.is_some_and(|i| desk.bots.get(b).is_some_and(|b| have(b.bag(), SCAFFOLD) < self.climb(i, b.at()))))
                     && let Some(c) = desk.stores.put(here) {
                     let mut keep = without(&bag, &Goods::from([(SCAFFOLD.into(), have(&bag, SCAFFOLD))]));
@@ -483,17 +483,19 @@ impl Build {
         if low { area.max.y = area.max.y.min(self.site.want.keys().map(|p| p.y).min().unwrap_or(area.min.y) + GROUND_FLOOR); }
         Hand { task: desk.task(), act: Act::Build { site: self.site.clone(), area, off: self.unfinished(), leave: false, steps: vec![] }, part: None, chest: false }
     }
+    /// Whether only single blocks here and there are left to place. In the later rounds no step is left to climb up on either.
+    fn fills_gaps(&self) -> bool { self.big() && !self.cut.all && (self.round > 0 || self.fills && !self.swept) }
     /// Whether this one couldn't climb up there, and another that has nothing to do could, with all that goes there in its bag.
     fn better_off(&self, desk: &Desk, i: usize, id: &str) -> bool {
         let could = |b: &Bot| have(b.bag(), SCAFFOLD) >= self.climb(i, b.at());
         let p = &self.parts[i];
-        self.fills && self.round == 0 && !self.swept && p.only.is_none() && !could(&desk.bots[id])
+        self.fills_gaps() && p.only.is_none() && !could(&desk.bots[id])
             && p.need.as_ref().is_some_and(|n| desk.bots.values().any(|b| b.id != id && self.crew.contains(&b.id) && !self.hands.contains_key(&b.id) && self.near(desk, &b.id) && self.fits(b, desk).is_some() && self.is_for(i, &b.id) && !p.no.contains(&b.id) && could(b) && without(n, b.bag()).is_empty()))
     }
     /// How much dirt it should have before it goes there. For the last two blocks of a castle one with two dirt dug stairs up through a wall that was
     /// done, eleven blocks of it, while another stood by with twenty-five. Before that, the steps of all of them are still on the way up.
     fn climb(&self, i: usize, from: Pos) -> u32 {
-        if !self.fills || self.round > 0 || self.swept { return SCAFFOLD_LEAST; }
+        if !self.fills_gaps() { return SCAFFOLD_LEAST; }
         SCAFFOLD_LEAST.max((self.parts[i].area.min.y - from.y + 4).clamp(0, ENOUGH_BACK as i32 - 4) as u32)
     }
     fn gets_steps_back(h: &Hand) -> bool { h.part.is_none() && matches!(h.act, Act::Build { .. }) }
@@ -1430,6 +1432,10 @@ mod tests {
             let desk = &mut Desk { called: &nobody, now: 5000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
             b.plan(desk, &ids);
             assert_eq!(b.parts[i].by.as_ref().map(|b| &b.0), Some(&ids[rich]));
+            b.hands.clear();
+            (b.parts[i].by, b.fills, b.round, b.joined, b.swept) = (None, false, 1, true, true);
+            b.plan(desk, &ids);
+            assert_eq!(b.parts[i].by.as_ref().map(|b| &b.0), Some(&ids[rich]), "in a later round too");
         }
     }
     #[test]
