@@ -1051,7 +1051,8 @@ public class SwarmGroundTest {
             command = this.builderTick(i == 5);
         }
         final CalculationContext last = ((PathingCommandContext) command).desiredCalcContext;
-        assertEquals("nor when it's the last one", COST_INF, last.costOfPlacingAt(3, 72, 9, air), 0);
+        // it went back in through the roof and out again for the one beside it, and each hole had to be closed
+        assertEquals("only when it's the last one", 4 * last.costOfPlacingAt(3, 71, 8, air), last.costOfPlacingAt(3, 72, 9, air), 0);
         assertTrue("there may be something below it", last.costOfPlacingAt(3, 71, 9, air) < COST_INF);
         final CalculationContext builds = this.builder.new BuilderCalculationContext();
         assertEquals("for a hole it goes up in there", builds.costOfPlacingAt(3, 66, 11, air) + 40, builds.costOfPlacingAt(3, 71, 11, air), 0);
