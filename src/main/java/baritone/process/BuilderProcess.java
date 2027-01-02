@@ -4489,6 +4489,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 if (baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT)) {
                     opened.merge(pos, 1, Integer::sum);
+                    ticksAtTheDoor = 0; // or whoever is on the way through the next one has it shut in front of them
                     ticksToClick = Math.max(10, Baritone.settings().rightClickSpeed.value + 1) + new Random().nextInt(20); // who builds with us may click on it too
                     ticksSetting = 0;
                 }
