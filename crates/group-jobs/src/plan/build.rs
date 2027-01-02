@@ -693,6 +693,9 @@ impl Build {
         let left = open.iter().map(|p| p.extra).max().unwrap_or(0);
         let dirt = |b: &String| desk.bots.get(b).map_or(0, |b| have(b.bag(), SCAFFOLD));
         let bare = desk.now - self.shared_at > 2 * SHARE_AFTER && open.len() == 1 && open[0].by.as_ref().is_some_and(|o| dirt(&o.0) == 0 && all.iter().any(|b| *b != o.0 && dirt(b) >= SCAFFOLD_LEAST));
+        // It has said that it finds no way, and would be asked three times more.
+        let stuck = open.len() == 1 && open[0].only.as_ref().is_some_and(|o| self.failed.contains(o)) && all.iter().any(|b| !self.failed.contains(b) && dirt(b) >= SCAFFOLD_LEAST);
+        let bare = bare || stuck;
         if idle == 0 || left < SHARE_AGAIN && !bare { return; }
         // The last one at a castle hung in the tip of a tower. Whoever went up there put twenty steps under itself on the way, and was told to take
         // those down again before it had got there, for a quarter of an hour.
@@ -1529,6 +1532,16 @@ mod tests {
             desk.now += 1;
             b.shares_again(desk, &Goods::new());
             assert!(b.gathers, "one of the others has enough");
+            // Nor one that has found no way.
+            (b.gathers, b.joined) = (false, true);
+            b.parts.truncate(1);
+            (b.parts[0].need, b.parts[0].extra, b.parts[0].tries, b.parts[0].only) = (Some(Goods::new()), 3, 1, Some(ids[(rich + 1) % ids.len()].clone()));
+            desk.now += SHARE_AFTER;
+            b.shares_again(desk, &Goods::new());
+            assert!(!b.gathers, "so few are for one");
+            b.failed.insert(ids[(rich + 1) % ids.len()].clone());
+            b.shares_again(desk, &Goods::new());
+            assert!(b.gathers, "somebody else goes");
         }
     }
     /// One stood on top of a pile in the stairwell of a keep while another took it out from below, and both were stuck.
