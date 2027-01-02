@@ -355,3 +355,10 @@ i65.1.21.10 a8312405959ea890379fd6dea32cfbf6af531ea2 1.21.10 claude/second-look-
 i65.1.21.11 099b783ae63289b3738b0eee720356ed309dee3e 1.21.11 claude/second-look-38-1.21.11: groups 37 and 38 as the review has closed them
 i65.26.1 98c5cbe06d1f334aa601283df9ca6a618fc2ed0c 26.1.2 claude/second-look-38-26.1: groups 37 and 38 as the review has closed them
 i65.26.2 a6c982d1d83d4c640235c2f81fe7a4d3814194c6 26.2 claude/second-look-38-26.2: groups 37 and 38 as the review has closed them
+i66 19556c20d2a27be5087c805f8cbd6ebb6434dca7 claude/fork-next-40: groups 39 and 40 on top of 37 and 38
+i66.1.21.5 4e5dc5c6c7e6547627f8b02d29dbcb7e46a3b48b 1.21.5 claude/fork-next-40-1.21.5: groups 39 and 40 on top of 37 and 38
+i66.1.21.8 9bb9d1e6c988e8470d4a78021b492913993dba67 1.21.8 claude/fork-next-40-1.21.8: groups 39 and 40 on top of 37 and 38
+i66.1.21.10 9af014e5099676ea0d086b6a2d767dbc08ae5d58 1.21.10 claude/fork-next-40-1.21.10: groups 39 and 40 on top of 37 and 38
+i66.1.21.11 8505227092d0e0943527eec2903305508f50aef2 1.21.11 claude/fork-next-40-1.21.11: groups 39 and 40 on top of 37 and 38
+i66.26.1 c1d75248340b8896a742c0dcf608341ec09e024c 26.1.2 claude/fork-next-40-26.1: groups 39 and 40 on top of 37 and 38
+i66.26.2 9b4a4797fa045d32973ca1b7c104384fc86058e4 26.2 claude/fork-next-40-26.2: groups 39 and 40 on top of 37 and 38
