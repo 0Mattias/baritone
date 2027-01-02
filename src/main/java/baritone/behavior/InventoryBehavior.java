@@ -181,8 +181,19 @@ public final class InventoryBehavior extends Behavior implements Helper {
         return true;
     }
 
-    private int firstValidThrowaway() { // TODO offhand idk
+    int firstValidThrowaway() { // TODO offhand idk
         NonNullList<ItemStack> invy = ctx.player().getInventory().getNonEquipmentItems();
+        if (baritone.getBuilderProcess().isActive()) {
+            // the cobblestone for the walls lay on the hotbar and the dirt in the bag. so they climbed on that, some of it fell where nobody
+            // got to it, and at the end a keep was one short
+            for (Item item : Baritone.settings().acceptableThrowawayItems.value) {
+                for (int i = 0; i < invy.size(); i++) {
+                    if (item.equals(invy.get(i).getItem())) {
+                        return i;
+                    }
+                }
+            }
+        }
         for (int i = 0; i < invy.size(); i++) {
             if (Baritone.settings().acceptableThrowawayItems.value.contains(invy.get(i).getItem())) {
                 return i;
