@@ -428,12 +428,15 @@ impl Boss {
             if p.y > g.min.y + STAY_UP && !shoo.contains(&b) && (*soon || now - self.idle[&b] < STAY_FOR || *big && self.bots.values().any(|o| o.id != b && o.at().y > g.min.y + STAY_UP && g.grow(1, 2, 3).has(o.at()) && acts.get(&o.id).is_some_and(|a| matches!(a.2, Act::Go { .. })))) { continue; }
             let (w, e, n, s) = (p.x - g.min.x, g.max.x - p.x, p.z - g.min.z, g.max.z - p.z);
             let y = g.min.y;
-            let mut out = [(w, Pos { x: g.min.x - 4, y, z: p.z }), (e, Pos { x: g.max.x + 4, y, z: p.z }), (n, Pos { x: p.x, y, z: g.min.z - 4 }), (s, Pos { x: p.x, y, z: g.max.z + 4 })];
+            let mut out = vec![(w, Pos { x: g.min.x - 4, y, z: p.z }), (e, Pos { x: g.max.x + 4, y, z: p.z }), (n, Pos { x: p.x, y, z: g.min.z - 4 }), (s, Pos { x: p.x, y, z: g.max.z + 4 })];
             out.sort_by_key(|o| o.0);
+            // High up it only has to step aside. One of them was sent down to the ground from there, and dug its way through eight blocks of a keep's wall.
+            let high = *big && p.y > g.min.y + STAY_UP;
+            if high { out.splice(0..0, [(3, 0), (-3, 0), (0, 3), (0, -3)].map(|(x, z)| (0, p.add(x, 0, z)))); }
             // Off the nearest side, or the next one if there was no way to the last. Somebody's house may stand there, so nothing gets
             // broken before all four have been tried.
             let last = bot.order.as_ref().and_then(|o| if let Act::Go { to, near: 1, gently } = o.act { out.iter().position(|(_, q)| *q == to).map(|i| (i, gently)) } else { None });
-            let (side, gently) = match last { None => (0, true), Some((3, _)) => (0, false), Some((i, gently)) => (i + 1, gently) };
+            let (side, gently) = match last { None => (0, true), Some((i, _)) if i + 1 == out.len() => (0, high), Some((i, gently)) => (i + 1, gently) };
             let to = out[side].1;
             self.next += 1;
             acts.insert(b.clone(), (0, self.next, Act::Go { to, near: 1, gently }));

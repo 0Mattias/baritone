@@ -1283,6 +1283,34 @@ mod tests {
         }
         assert!(times > 10, "it mostly goes away by itself, {times}");
     }
+    /// High up in a keep one without work stood where somebody wanted to build. It was sent down to the ground, and as there was no way without breaking
+    /// anything it dug one, down through eight blocks of the wall.
+    #[test]
+    fn whoever_is_in_the_way_high_up_only_steps_aside_and_breaks_nothing() {
+        for (high, digs) in [(12, false), (1, true)] {
+            let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
+            y.warm_up();
+            let m = &mut y.boss;
+            m.add("build", Build::new(s.clone(), Cut::for_crew(s.want.len(), 4)), None).expect("not stopped");
+            let id = m.bots.keys().next().unwrap().clone();
+            let at = s.area.min.add(6, high, 6);
+            m.bots.get_mut(&id).unwrap().state.as_mut().unwrap().at = at;
+            let mut ways = vec![];
+            for n in 0..12 {
+                let mut acts = BTreeMap::new();
+                m.park(n, &[id.clone()], &mut acts);
+                let (_, task, act) = acts.remove(&id).expect("it goes");
+                let Act::Go { to, gently, .. } = act.clone() else { panic!("{act:?}") };
+                ways.push((to, gently));
+                let bot = m.bots.get_mut(&id).unwrap();
+                bot.state.as_mut().unwrap().report = Report { task, how: How::Stuck(Why::NoWay), need: Goods::new(), extra: 0 };
+                bot.order = Some(Order { bot: id.clone(), n: task, until: 1000, task, act });
+            }
+            assert_eq!(ways.iter().any(|w| !w.1), digs, "{ways:?}");
+            assert_eq!(ways[0].0.y == at.y, high > 4, "first beside where it is: {ways:?}");
+            assert!(ways.iter().any(|w| w.0.y == s.area.min.y), "and down, if there is a way: {ways:?}");
+        }
+    }
     /// The next part began only when the last cobblestone that somebody had climbed on was gone.
     #[test]
     fn others_go_on_while_somebody_takes_its_own_steps_away() {
