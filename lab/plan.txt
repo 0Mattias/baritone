@@ -1,15 +1,7 @@
-# hundred and third run: group 40 with the door and the turn in the air mended, all seven versions once more
-X-1.21.4 | versions | i66 | start 1 3 10
-X-1.21.5 | versions | i66.1.21.5 | start 1 3 10
-X-1.21.8 | versions | i66.1.21.8 | start 1 3 10
-X-1.21.10 | versions | i66.1.21.10 | start 1 3 10
-X-1.21.11 | versions | i66.1.21.11 | start 1 3 10
-X-26.1 | versions | i66.26.1 | start 1 3 10
-X-26.2 | versions | i66.26.2 | start 1 3 10
-X-keep4s | known_S7 | i66 | keep4s
-X-houses | together | i66 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-X-holes | known_E | i66 | holes,rooms,shell,box
-X-corner | corner | i66 | --n 10
-X-house*3 | known_G4 | i66 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300
-X-castle*2 | crews | i66 | --kinds castle --limit 2400 --small
-X-keep*2 | crews | i66 | --kinds keep --limit 1000 --small
+# hundred and fourth run: group 41 with controller-9, all four pick up what lies around, and nobody steps aside into the air
+Y-castle*4 | crews | i67 | --kinds castle --limit 2400 --small
+Y-round*6 | crews | i67 | --kinds round --limit 1000 --small
+Y-keep*4 | crews | i67 | --kinds keep --limit 1000 --small
+Y-shapes*3 | crews | i67 | --kinds dome,pyramid,round,bridge,ship --limit 1200 --small
+Y-hall*2 | crews | i67 | --kinds hall --limit 1800 --small
+Y-house*2 | known_G4 | i67 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300

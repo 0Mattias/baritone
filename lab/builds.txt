@@ -364,3 +364,4 @@ i66.26.1 d5bbfce6f4e57556372655198eeb4a578f9eb9e4 26.1.2 claude/fork-next-40-26.
 i66.26.2 62a0b534e626348e72b2374d95773471b36aa422 26.2 claude/fork-next-40-26.2: groups 39 and 40 on top of 37 and 38
 wall b333c14412f21be65f820df0549b83b33fc15474 claude/look-wall-40: group 40 that writes down each tick of a flight, never to be merged
 wallm c3233d0d57ff3a350f36d9f3a3bbbb9d377c068d claude/look-wall-42: the same, and it doesn't turn around at full speed close to a wall, never to be merged
+i67 cef5456f47f8475b20f9acd7789eb270acba438f claude/fork-next-41: group 40 and how many of what has to go only lie around
