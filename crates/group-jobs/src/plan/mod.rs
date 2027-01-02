@@ -425,7 +425,7 @@ impl Boss {
                 continue
             };
             // From the top of a keep to the ground, and up again for the last of its roof, takes longer than that roof.
-            if p.y > g.min.y + STAY_UP && !shoo.contains(&b) && (*soon || now - self.idle[&b] < STAY_FOR || *big && self.bots.values().any(|o| o.id != b && o.at().y > g.min.y + STAY_UP && g.grow(1, 2, 3).has(o.at()) && acts.get(&o.id).is_some_and(|a| matches!(a.2, Act::Go { .. })))) { continue; }
+            if p.y > g.min.y + STAY_UP && !shoo.contains(&b) && (*soon || *big || now - self.idle[&b] < STAY_FOR) { continue; }
             let (w, e, n, s) = (p.x - g.min.x, g.max.x - p.x, p.z - g.min.z, g.max.z - p.z);
             let y = g.min.y;
             let mut out = vec![(w, Pos { x: g.min.x - 4, y, z: p.z }), (e, Pos { x: g.max.x + 4, y, z: p.z }), (n, Pos { x: p.x, y, z: g.min.z - 4 }), (s, Pos { x: p.x, y, z: g.max.z + 4 })];

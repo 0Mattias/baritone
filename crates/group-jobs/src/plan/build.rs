@@ -983,9 +983,10 @@ mod tests {
             assert_eq!(b.soon(), big, "and until the last step is gone");
         }
     }
-    /// Four of them wanted down through the same hole in a floor of a keep at once, and pushed each other to and fro in it.
+    /// Four of them wanted down through the same hole in a floor of a keep at once, and pushed each other to and fro in it. One after the other was
+    /// no better: in the rooms there was no way down, so they opened floors for it.
     #[test]
-    fn from_a_high_build_they_come_down_one_after_the_other() {
+    fn from_a_high_build_nobody_comes_down_unless_it_is_in_the_way() {
         let mut t = String::new();
         for y in 0..16 { for x in 0..11 { for z in 0..11 { if x == 0 || z == 0 || x == 10 || z == 10 || y % 5 == 4 && (x, z) != (5, 5) { t += &format!("{x} {y} {z} stone_bricks\n"); } } } }
         let (mut y, s) = crate::yard::plays::stocked(|o| designs::read(o, &t), 4, 11, crate::yard::Wire::default());
@@ -993,10 +994,10 @@ mod tests {
         let id = y.boss.add("build", Build::new(s.clone(), Cut::for_crew(s.want.len(), 4)), None).expect("not stopped");
         let mut most = 0;
         y.run(6000, |y| {
-            most = most.max(y.bots.iter().filter(|b| b.at.y > s.area.min.y + 5 && matches!(&b.order, Some(o) if matches!(o.act, Act::Go { near: 1, .. }))).count());
+            most = most.max(y.bots.iter().filter(|b| b.at.y > s.area.min.y + 5 && matches!(&b.order, Some(o) if matches!(o.act, Act::Go { to, near: 1, .. } if to.y == s.area.min.y))).count());
             y.boss.stage(id).is_some_and(|s| s.over())
         });
-        assert!(most <= 1, "{most} at once");
+        assert!(most <= 1, "{most} at once"); // one that stood in somebody's way, and there was no room beside it
     }
     /// Alone, the steps of one of them are no stairs, and it built new ones to get to its own.
     #[test]
