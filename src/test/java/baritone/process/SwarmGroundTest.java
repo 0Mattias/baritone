@@ -1057,6 +1057,35 @@ public class SwarmGroundTest {
     }
 
     /**
+     * On its way out to a last step it went through the logs in the corner of a keep, and then nobody found a spot to put those back upright from
+     */
+    @Test
+    public void goesThroughStoneRatherThanThroughALog() {
+        final BlockState log = Blocks.OAK_LOG.defaultBlockState();
+        final BlockState[][][] tower = new BlockState[4][4][3];
+        for (int x = 0; x < 4; x++) {
+            for (int z = 0; z < 4; z++) {
+                final boolean corner = x % 3 == 0 && z % 3 == 0;
+                Arrays.fill(tower[x][z], corner ? log : x % 3 == 0 || z % 3 == 0 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+                for (int y = 0; y < 3; y++) {
+                    this.yard.put(5 + x, 64 + y, 5 + z, tower[x][z][y].getBlock());
+                }
+            }
+        }
+        this.yard.file("tower.schem", tower);
+        this.yard.put(6, 64, 6, Blocks.DIRT);
+        this.yard.stand(1, 64, 1);
+        this.start(SwarmTask.build("x", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 11, 67, 11), null, List.of(), false, List.of(new int[]{6, 64, 6})));
+        for (int i = 0; i < 5; i++) {
+            this.builderTick(false);
+        }
+        TestBaritone.set(BuilderProcess.class, this.builder, "mayBreakKept", true); // there was no way without
+        TestBaritone.set(BuilderProcess.class, this.builder, "tidies", true);
+        final CalculationContext context = this.builder.new BuilderCalculationContext();
+        assertEquals(4 * context.breakCostMultiplierAt(5, 65, 6, Blocks.STONE.defaultBlockState()), context.breakCostMultiplierAt(5, 65, 5, log), 0);
+    }
+
+    /**
      * Of nine steps in a row on the outside of a keep it took those in the middle first, and dug through the wall again at both ends for the rest
      */
     @Test
