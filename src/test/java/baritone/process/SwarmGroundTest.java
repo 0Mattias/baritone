@@ -987,6 +987,15 @@ public class SwarmGroundTest {
         assertEquals("even more so", 15 * first.heuristic(0, 64, 0), third.heuristic(0, 64, 0), 1e-6);
         this.goes(third, new BetterBlockPos(8, 69, 7));
         assertEquals("that one gets there", third, this.builderTick(false).goal);
+        this.yard.stand(7, 69, 8);
+        TestBaritone.set(PathingBehavior.class, this.yard.baritone.getPathingBehavior(), "current", null);
+        PathingCommand command = this.builderTick(false);
+        for (int i = 0; i < 5 && command.goal != null; i++) {
+            command = this.builderTick(false);
+        }
+        assertNull("it digs: " + command.goal, command.goal);
+        this.yard.stand(4, 64, 8);
+        assertEquals("and doesn't look everywhere again after that", third, this.builderTick(false).goal);
     }
 
     /**
