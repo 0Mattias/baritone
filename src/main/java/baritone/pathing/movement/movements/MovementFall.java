@@ -118,6 +118,11 @@ public class MovementFall extends Movement {
             return state.setInput(Input.SNEAK, true);
         }
 
+        if (isStillInTheAirAboveIt()) {
+            MovementHelper.moveTowards(ctx, state, src);
+            return state;
+        }
+
         BlockPos playerFeet = ctx.playerFeet();
         Vec3 destCenter = VecUtils.getBlockPosCenter(dest); // we are moving to the 0.5 center not the edge (like if we were falling on a ladder)
         Direction ladder = avoid();
@@ -394,5 +399,16 @@ public class MovementFall extends Movement {
             }
         }
         return true;
+    }
+
+    /**
+     * A new way began while he was jumping for the one before, and from up there he went over the edge of a wall. Three times in a
+     * row that was four blocks instead of three, and half a heart each
+     */
+    private boolean isStillInTheAirAboveIt() {
+        BetterBlockPos feet = ctx.playerFeet();
+        return src.y - dest.y >= Baritone.settings().maxFallHeightNoWater.value && feet.x == src.x && feet.z == src.z && feet.y >= src.y
+                && !ctx.player().onGround() && ctx.player().position().y - src.y > 0.1 && !ctx.player().isInWater() && !ctx.player().onClimbable()
+                && MovementHelper.canWalkOn(ctx, src.below());
     }
 }
