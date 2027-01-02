@@ -2813,7 +2813,7 @@ public class SwarmGroundTest {
     public void opensTheDoorWithABlockInItsHand() {
         this.fill(LEFT);
         this.yard.put(4, 64, 0, Blocks.OAK_DOOR);
-        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 5));
         final IPlayerContext old = this.yard.baritone.getPlayerContext();
         final IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> method.getName().equals("objectMouseOver")
                 ? new BlockHitResult(new Vec3(4.5, 64.5, 0), Direction.NORTH, new BlockPos(4, 64, 0), false) : method.invoke(old, args));
