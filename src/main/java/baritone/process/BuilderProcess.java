@@ -2523,8 +2523,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 && rooms.isShutIn(player.getBlockX(), Mth.floor(player.getY() + 0.1251), player.getBlockZ()));
         ticksLeftOpen = isSomebodyInThere ? ticksLeftOpen + 1 : 0;
         leavesAWayOut = isSomebodyInThere && ticksLeftOpen < MAX_TICKS_LEFT_OPEN;
-        if (calcFailed && tidies && !goesStraight && !mayBreakKept && !onlyWalked) {
+        if (calcFailed && tidies && !(goesStraight && goesStraighter) && !mayBreakKept && !onlyWalked) {
             logDebug("Looks for a way again, straight for it");
+            goesStraighter = goesStraight;
             goesStraight = true;
             calcFailed = false;
         }
@@ -4142,10 +4143,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         boolean mayDrop = part && tidies;
         SwarmPlan plan = partOf;
         List<Player> others = mayDrop ? othersAbout() : Collections.emptyList();
+        // to a step that hangs high up on the outside of a tower there is no other way than right below it
+        List<BetterBlockPos> hangOutThere = plan == null ? Collections.emptyList() : climbsFor.stream().filter(pos -> plan.isHighOutside(pos.x, pos.y, pos.z)).collect(Collectors.toList());
         return new CalculationContext(baritone, true) {
             @Override
             public double costOfPlacingAt(int x, int y, int z, BlockState current) {
-                if (mayClimbBeside == null || mayClimbBeside.keepsOffTheWalls && plan.isHighOutside(x, y, z)) { // it bridged all around below the eaves
+                if (mayClimbBeside == null || mayClimbBeside.keepsOffTheWalls && plan.isHighOutside(x, y, z) && hangOutThere.stream().noneMatch(pos -> Math.abs(pos.x - x) + Math.abs(pos.z - z) <= 1)) { // it bridged all around below the eaves
                     return COST_INF;
                 }
                 BlockState desired = mayClimbBeside.getSchematic(x, y, z, current);
@@ -4873,8 +4876,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             noWayDown.addAll(wayShortTo);
         }
         if (way != wayShort) {
-            boolean isShort = way != null && !onlyWalked && !nowDown.isEmpty() && !way.getGoal().isInGoal(way.getDest());
-            goesStraighter |= isShort && way.getGoal() instanceof GoalStraight;
+            boolean endsThere = way == null || way.getGoal().isInGoal(way.getDest());
+            boolean isShort = !endsThere && !onlyWalked && !nowDown.isEmpty();
+            if (!endsThere && tidies) { // it's the nearest he gets by itself, like inside of a tower, when it's on the outside
+                goesStraighter |= way.getGoal() instanceof GoalStraight;
+                goesStraight = true;
+            }
             wayShort = isShort ? way : null;
             wayShortTo = isShort ? nowDown : Collections.emptySet();
         }
