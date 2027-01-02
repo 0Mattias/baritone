@@ -377,6 +377,20 @@ public class SwarmWorkTest {
         assertEquals("nothing of that is something it doesn't know", 0, this.said("cannot").size());
     }
 
+    /**
+     * For the last steps of a castle it takes more than half a minute to find out that there's no way to one of them from
+     * outside. Each of four bots was stopped before that, and the next one began at the beginning
+     */
+    @Test
+    public void hasMoreTimeToClearUp() {
+        this.game.progress = left(1, 1, Map.of());
+        this.order("w1", 100_000, build("").replaceFirst("}$", ",\"steps\":[[1,65,2]]}"));
+        this.tick(2_300);
+        assertHow("w1", "{\"is\":\"going\"}");
+        this.tick(200);
+        assertHow("w1", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+    }
+
     @Test
     public void aLongWayIsNoReasonToGiveUp() {
         this.game.bag.put("glass", 9);
@@ -388,6 +402,31 @@ public class SwarmWorkTest {
         }
         assertHow("w1", "{\"is\":\"going\"}");
         this.tick(600);
+        assertHow("w1", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+    }
+
+    /**
+     * Steps in the tip of a tower. It was up there and in front of the wall when its half minute was over, and the next one
+     * started from the ground again
+     */
+    @Test
+    public void getsUpToTheStepsItTakesDown() {
+        this.order("w1", 100_000, build(""));
+        this.game.progress = left(2, 2, Map.of());
+        this.game.progress.tidies = true;
+        this.game.progress.climbedOn = 2;
+        this.tick(20);
+        this.game.progress = left(9, 9, Map.of());
+        this.game.progress.tidies = true;
+        this.game.progress.climbedOn = 2;
+        this.tick(2300);
+        assertHow("w1", "{\"is\":\"going\"}");
+        this.game.progress = left(9, 9, Map.of()); // one less, and one more of its own
+        this.game.progress.tidies = true;
+        this.game.progress.climbedOn = 1;
+        this.tick(2300);
+        assertHow("w1", "{\"is\":\"going\"}");
+        this.tick(200);
         assertHow("w1", "{\"is\":\"stuck\",\"why\":\"noway\"}");
     }
 

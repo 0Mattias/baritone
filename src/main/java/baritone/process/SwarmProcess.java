@@ -163,6 +163,13 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     }
 
     /**
+     * Whether it has to climb on that for want of anything better
+     */
+    public boolean mayClimbOn(final ItemStack stack) {
+        return this.ground.mayClimbOn(stack);
+    }
+
+    /**
      * The builder found no way that leaves everything else as it is
      *
      * @return Whether it may jump down further now, which is worth another look before it digs
@@ -197,7 +204,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             return; // it opens a door
         }
         final BlockPos at = ctx.world().getBlockState(on).canBeReplaced() ? on : on.relative(((BlockHitResult) looking).getDirection());
-        if (limits.isOff(at.getX(), at.getY(), at.getZ())) {
+        if (limits.isOff(at.getX(), at.getY(), at.getZ()) && !(limits.climbs() && limits.mayPlace(at.getX(), at.getY(), at.getZ()))) {
             input.setInputForceState(Input.CLICK_RIGHT, false);
         } else {
             this.ground.isPlacing(at, stack);

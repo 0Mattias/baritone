@@ -172,7 +172,7 @@ public class MovementParkour extends Movement {
             int destX = x + i * xDiff;
             int destZ = z + i * zDiff;
             BlockState toReplace = context.get(destX, y - 1, destZ);
-            double placeCost = context.costOfPlacingAt(destX, y - 1, destZ, toReplace);
+            double placeCost = context.costOfPlacingAhead(destX, y - 1, destZ, toReplace);
             if (placeCost >= COST_INF) {
                 continue;
             }

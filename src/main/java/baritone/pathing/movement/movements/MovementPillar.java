@@ -49,7 +49,7 @@ public class MovementPillar extends Movement {
 
     @Override
     public double calculateCost(CalculationContext context) {
-        return cost(context, src.x, src.y, src.z);
+        return cost(context, src.x, src.y, src.z, ctx != null && ctx.playerFeet().equals(dest));
     }
 
     @Override
@@ -58,6 +58,14 @@ public class MovementPillar extends Movement {
     }
 
     public static double cost(CalculationContext context, int x, int y, int z) {
+        return cost(context, x, y, z, false);
+    }
+
+    /**
+     * @param isUp Whether we're above it already. A search asks for it with the rock there that it has yet to dig out, and with
+     *             nothing to place it went up through that for free, which nobody can do once he is in there
+     */
+    static double cost(CalculationContext context, int x, int y, int z, boolean isUp) {
         BlockState fromState = context.get(x, y, z);
         Block from = fromState.getBlock();
         boolean ladder = MovementHelper.isClimbable(from);
@@ -96,14 +104,17 @@ public class MovementPillar extends Movement {
                 return COST_INF; // deeper than 0.4 there's no jumping off the ground, and swimming doesn't get us a block above it
             }
             // we need to place a block where we started to jump on it
-            placeCost = context.costOfPlacingAt(x, y, z, fromState);
+            boolean isTaken = !(from instanceof AirBlock) && !fromState.canBeReplaced();
+            boolean isPlaced = isUp && isTaken && MovementHelper.canWalkOn(context, x, y, z, fromState); // just now. whether another one may go there doesn't matter any more, and it stopped us after each
+            placeCost = isPlaced ? 0 : context.costOfPlacingAt(x, y, z, fromState);
             if (placeCost >= COST_INF) {
                 return COST_INF;
             }
-            if (!(from instanceof AirBlock) && !fromState.canBeReplaced() && !MovementHelper.canWalkOn(context, x, y, z, fromState) // that's the block we've just placed
+            if (isTaken && !isPlaced
                     && (context.breakCostMultiplierAt(x, y, z, fromState) >= COST_INF || context.precomputedData.neverBreak(context.bsi, fromState))) {
                 return COST_INF; // a torch or a flower where we stand has to be broken before a block fits there
             }
+            placeCost += context.pillarPenalty;
             if (fromDown.getBlock() instanceof AirBlock) {
                 placeCost += 0.1; // slightly (1/200th of a second) penalize pillaring on what's currently air
             }

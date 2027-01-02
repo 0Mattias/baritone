@@ -187,7 +187,16 @@ public final class InventoryBehavior extends Behavior implements Helper {
                 return i;
             }
         }
+        for (int i = 0; i < invy.size(); i++) {
+            if (isLastResort(invy.get(i))) {
+                return i;
+            }
+        }
         return -1;
+    }
+
+    private boolean isLastResort(ItemStack stack) {
+        return baritone.getSwarmProcess() != null && baritone.getSwarmProcess().mayClimbOn(stack);
     }
 
     private int bestToolAgainst(Block against, Class<? extends DiggerItem> cla$$) {
@@ -219,7 +228,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
                 return true;
             }
         }
-        return false;
+        return throwaway(false, this::isLastResort);
     }
 
     public boolean selectThrowawayForLocation(boolean select, int x, int y, int z) {
@@ -245,7 +254,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
                 return true;
             }
         }
-        return maybe != null && throwaway(select, sameBlock);
+        return maybe != null && throwaway(select, sameBlock) || throwaway(select, this::isLastResort);
     }
 
     /**

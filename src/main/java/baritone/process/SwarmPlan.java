@@ -20,6 +20,9 @@ package baritone.process;
 import baritone.Baritone;
 import baritone.api.schematic.ISchematic;
 import baritone.api.schematic.IStaticSchematic;
+import baritone.api.utils.BetterBlockPos;
+import baritone.pathing.movement.MovementHelper;
+import baritone.pathing.precompute.Ternary;
 import baritone.process.swarm.SwarmBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -33,7 +36,9 @@ import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -42,15 +47,23 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongPredicate;
+import java.util.stream.Stream;
 
 /**
  * One bot's part of a building: a box in the world, and what the plan wants there. As a schematic it's that box alone, for
@@ -67,6 +80,7 @@ final class SwarmPlan implements ISchematic {
     static final int AROUND = 3;
     static final int ABOVE = 2;
     private static final int GROUND_BELOW = 8;
+    private static final int FROM_THE_GROUND = 4;
 
     private final IStaticSchematic plan;
     /**
@@ -78,22 +92,27 @@ final class SwarmPlan implements ISchematic {
      * Where this bot takes away again what it stood on, and so the box of the schematic
      */
     final SwarmBox site;
+    final SwarmBox whole; // the same for the building
     /**
      * Where it put something to stand on, see {@link BlockPos#asLong}. Others look at it on their threads
      */
     private final Set<Long> scaffolding;
+    private Set<Long> borrowed = Collections.emptySet(); // and those of them that are something it builds with, for want of dirt
     /**
      * Parts that others are at work on
      */
     private volatile List<SwarmBox> off = Collections.emptyList();
     private Set<Long> asTheyAre = new HashSet<>();
     private Integer top; // the highest layer with anything in it
+    private final Map<BlockState, List<AABB>> shapes = new ConcurrentHashMap<>();
+    private final Map<Integer, boolean[]> outside = new ConcurrentHashMap<>(); // by layer. searches ask for it
     private volatile boolean onlyDoors;
 
     SwarmPlan(final IStaticSchematic plan, final int[] corner, final SwarmBox area, final Set<Long> scaffolding) {
         this.plan = plan;
         this.building = new SwarmBox(corner[0], corner[1], corner[2], corner[0] + plan.widthX() - 1, corner[1] + plan.heightY() - 1, corner[2] + plan.lengthZ() - 1);
         this.area = area;
+        this.whole = new SwarmBox(this.building.minX - AROUND, this.building.minY - AROUND, this.building.minZ - AROUND, this.building.maxX + AROUND, this.building.maxY + ABOVE, this.building.maxZ + AROUND);
         this.site = new SwarmBox(area.minX - AROUND, area.minY - AROUND, area.minZ - AROUND, area.maxX + AROUND, area.maxY + ABOVE, area.maxZ + AROUND);
         this.scaffolding = scaffolding;
     }
@@ -104,7 +123,13 @@ final class SwarmPlan implements ISchematic {
      * With this many blocks still out, somebody in there may be shut in by the next one
      */
     private static final int NEARLY_DONE = 8;
+    private static final int NEARLY_WHOLE = 24;
+    private static final double EYES = 1.62;
+    private static final int LOOKS_ALONG = 40;
+    private static final int TOWER = 12; // from here on there's more than one floor
+    private final List<Set<Long>> oneByOne = new ArrayList<>(); // of those, as far as somebody has asked
     private volatile Set<Long> rooms; // searches read it. whole once it's there
+    private Set<Long> walkable;
     private Set<String> materials;
 
     /**
@@ -174,6 +199,10 @@ final class SwarmPlan implements ISchematic {
         return this.area.maxY > this.top;
     }
 
+    boolean isNearlyWholeTower(final int missing) {
+        return missing <= NEARLY_WHOLE && this.plan.heightY() >= TOWER && this.isLastLook();
+    }
+
     private boolean isEmptyLayer(final int y) {
         for (int x = 0; x < this.plan.widthX(); x++) {
             for (int z = 0; z < this.plan.lengthZ(); z++) {
@@ -184,6 +213,100 @@ final class SwarmPlan implements ISchematic {
             }
         }
         return true;
+    }
+
+    /**
+     * Whether it's outside the walls and higher up than anybody reaches from the ground. In the rooms whoever clears up at the
+     * end comes through anyway, and out there each step takes another one to get to it
+     */
+    boolean isHighOutside(final int x, final int y, final int z) {
+        return y >= this.building.minY + FROM_THE_GROUND && this.isOutOfTheWalls(x, y, z);
+    }
+
+    boolean isOutOfTheWalls(final int x, final int y, final int z) {
+        return !this.building.has(x, y, z) || this.outside.computeIfAbsent(y - this.building.minY, this::outsideAt)[(z - this.building.minZ) * this.plan.widthX() + x - this.building.minX];
+    }
+
+    /**
+     * What belongs there and can't be got at from in the rooms, the last of a flag on top of a tower for instance
+     */
+    boolean isPlacedFromOutside(final int x, final int y, final int z) {
+        return this.isPlannedAt(x, y, z) && Stream.of(Direction.values()).map(side -> new BlockPos(x, y, z).relative(side))
+                .allMatch(pos -> this.isOutOfTheWalls(pos.getX(), pos.getY(), pos.getZ()) || this.isPlannedAt(pos.getX(), pos.getY(), pos.getZ()));
+    }
+
+    boolean isPlannedAt(final int x, final int y, final int z) {
+        final BlockState wanted = this.building.has(x, y, z) ? this.plan.getDirect(x - this.building.minX, y - this.building.minY, z - this.building.minZ) : null;
+        return wanted != null && !wanted.isAir();
+    }
+
+    /**
+     * Whether something of the building is between there and that block, wherever on it he would look. The one that cleared up at a
+     * hall walked from spot to spot in there, all along the wall that the last steps hung behind
+     */
+    boolean isBehindAWall(final int x, final int y, final int z, final BlockPos pos) {
+        final Vec3 eyes = new Vec3(x + 0.5, y + EYES, z + 0.5);
+        final Vec3 middle = Vec3.atCenterOf(pos);
+        return Stream.concat(Stream.of(middle), Arrays.stream(Direction.values()).map(side -> middle.add(0.45 * side.getStepX(), 0.45 * side.getStepY(), 0.45 * side.getStepZ()))).allMatch(to -> {
+            for (int i = 1; i < LOOKS_ALONG; i++) {
+                final Vec3 at = eyes.lerp(to, (double) i / LOOKS_ALONG);
+                final BlockPos cell = BlockPos.containing(at);
+                if (!cell.equals(pos) && this.building.has(cell.getX(), cell.getY(), cell.getZ()) && this.isIn(this.planned(cell.getX(), cell.getY(), cell.getZ(), null), at.subtract(cell.getX(), cell.getY(), cell.getZ()))) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    // a roof is stairs, and one looked for steps below it from all along its edge
+    private boolean isIn(final BlockState state, final Vec3 spot) {
+        return state != null && !state.isAir() && this.shapes.computeIfAbsent(state, there -> there.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).toAabbs()).stream().anyMatch(box -> box.contains(spot));
+    }
+
+    /**
+     * Whether it's the outermost block of that layer
+     */
+    boolean isAtTheEdge(final int x, final int y, final int z) {
+        for (final Direction side : Direction.Plane.HORIZONTAL) {
+            if (this.isHighOutside(x + side.getStepX(), y, z + side.getStepZ())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * What one gets to from beside it in this one layer, without going through a wall
+     */
+    private boolean[] outsideAt(final int y) {
+        final int wide = this.plan.widthX();
+        final int deep = this.plan.lengthZ();
+        final boolean[] found = new boolean[wide * deep];
+        final Deque<int[]> next = new ArrayDeque<>();
+        for (int x = 0; x < wide; x++) {
+            next.add(new int[]{x, 0});
+            next.add(new int[]{x, deep - 1});
+        }
+        for (int z = 0; z < deep; z++) {
+            next.add(new int[]{0, z});
+            next.add(new int[]{wide - 1, z});
+        }
+        while (!next.isEmpty()) {
+            final int[] at = next.remove();
+            if (at[0] < 0 || at[1] < 0 || at[0] >= wide || at[1] >= deep || found[at[1] * wide + at[0]]) {
+                continue;
+            }
+            final BlockState there = this.plan.getDirect(at[0], y, at[1]);
+            if (there != null && !there.isAir()) {
+                continue;
+            }
+            found[at[1] * wide + at[0]] = true;
+            for (final Direction side : Direction.Plane.HORIZONTAL) {
+                next.add(new int[]{at[0] + side.getStepX(), at[1] + side.getStepZ()});
+            }
+        }
+        return found;
     }
 
     /**
@@ -216,6 +339,81 @@ final class SwarmPlan implements ISchematic {
     boolean isLeftInside(final ItemEntity drop) {
         final BlockPos at = drop.blockPosition();
         return drop.onGround() && this.isShutIn(at.getX(), at.getY(), at.getZ()) && this.isMaterial(drop);
+    }
+
+    /**
+     * Whether nobody gets up there from the ground any more without something to climb on, like on the roof of a tower. What
+     * had fallen down on five of them each of four bots walked to in vain, one after the other, once a castle was whole
+     */
+    boolean isOutOfReach(final ItemEntity drop) {
+        return this.isOutOfReach(drop, (x, y, z) -> null);
+    }
+
+    boolean isOutOfReach(final ItemEntity drop, final Count.BlockGetter world) {
+        final BlockPos at = drop.blockPosition();
+        if (at.getY() < this.building.minY + FROM_THE_GROUND || at.getX() < this.building.minX || at.getX() > this.building.maxX || at.getZ() < this.building.minZ || at.getZ() > this.building.maxZ
+                || this.building.volume() > MAX_ROOMS) {
+            return false; // there may be a hill beside it
+        }
+        final Set<Long> walkable = this.walkable(world);
+        return !walkable.contains(at.asLong()) && !walkable.contains(at.above().asLong()); // on half a slab it lies in that
+    }
+
+    /**
+     * Where feet get to from beside it once all of it is built
+     */
+    private Set<Long> walkable(final Count.BlockGetter world) {
+        if (this.walkable != null) {
+            return this.walkable;
+        }
+        final Set<Long> found = new HashSet<>();
+        final SwarmBox box = this.building.withRim(1, 1);
+        final Deque<BlockPos> next = new ArrayDeque<>();
+        for (int x = box.minX; x <= box.maxX; x++) {
+            for (int z = box.minZ; z <= box.maxZ; z++) {
+                for (int y = this.building.minY; y <= box.maxY && (x == box.minX || x == box.maxX || z == box.minZ || z == box.maxZ); y++) { // with a cellar the ground is further up
+                    final BlockState below = y < this.building.minY + FROM_THE_GROUND ? null : world.get(x, y - 1, z);
+                    if ((y < this.building.minY + FROM_THE_GROUND || below != null && !below.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty()) && found.add(BlockPos.asLong(x, y, z))) {
+                        next.add(new BlockPos(x, y, z));
+                    }
+                }
+            }
+        }
+        while (!next.isEmpty()) {
+            final BlockPos pos = next.poll();
+            final boolean jumps = this.isFree(pos.above());
+            this.walksTo(pos.above(), found, next); // up a ladder
+            for (final Direction side : Direction.Plane.HORIZONTAL) {
+                BlockPos to = pos.relative(side);
+                if (jumps) {
+                    this.walksTo(to.above(), found, next);
+                }
+                for (int down = 0; down <= 3 && this.isFree(to); down++, to = to.below()) {
+                    this.walksTo(to, found, next);
+                }
+            }
+        }
+        this.walkable = found;
+        return found;
+    }
+
+    private void walksTo(final BlockPos to, final Set<Long> found, final Deque<BlockPos> next) {
+        if (this.building.withRim(1, 1).has(to.getX(), to.getY(), to.getZ()) && this.isFree(to) && this.holds(to) && found.add(to.asLong())) {
+            next.add(to);
+        }
+    }
+
+    private boolean isFree(final BlockPos feet) {
+        return (this.isRoom(feet.getX(), feet.getY(), feet.getZ()) || this.climbs(feet)) && (this.isRoom(feet.getX(), feet.getY() + 1, feet.getZ()) || this.climbs(feet.above()));
+    }
+
+    private boolean holds(final BlockPos feet) {
+        return !this.isRoom(feet.getX(), feet.getY() - 1, feet.getZ()) || this.climbs(feet) || feet.getY() <= this.building.minY;
+    }
+
+    private boolean climbs(final BlockPos pos) {
+        final BlockState wanted = this.building.has(pos.getX(), pos.getY(), pos.getZ()) ? this.planned(pos.getX(), pos.getY(), pos.getZ(), Blocks.AIR.defaultBlockState()) : null;
+        return wanted != null && wanted.getBlock() instanceof LadderBlock;
     }
 
     private boolean isMaterial(final ItemEntity drop) {
@@ -272,6 +470,47 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
+     * How far down it is from up there. What one of several clears up may be a few steps high up, and the way down from those is longer
+     */
+    int bottom() {
+        return Math.min(this.area.minY, this.building.minY);
+    }
+
+    /**
+     * All of the rooms without a way out that something to climb on is left in
+     */
+    LongPredicate roomsWith(final Stream<BetterBlockPos> steps) {
+        final Set<Long> all = this.rooms();
+        final Set<Set<Long>> found = Collections.newSetFromMap(new IdentityHashMap<>());
+        steps.forEach(pos -> Stream.of(pos, pos.below()).filter(at -> all.contains(at.asLong())).forEach(at -> found.add(this.roomAt(at, all))));
+        return at -> found.stream().anyMatch(room -> room.contains(at));
+    }
+
+    // it's asked for with every search, and a hall of thirty by thirty took as long as a whole tick
+    private Set<Long> roomAt(final BlockPos at, final Set<Long> all) {
+        for (final Set<Long> room : this.oneByOne) {
+            if (room.contains(at.asLong())) {
+                return room;
+            }
+        }
+        final Set<Long> room = new HashSet<>();
+        final Deque<BlockPos> next = new ArrayDeque<>();
+        room.add(at.asLong());
+        next.add(at);
+        while (!next.isEmpty()) {
+            final BlockPos pos = next.poll();
+            for (final Direction side : Direction.values()) {
+                final BlockPos beside = pos.relative(side);
+                if (all.contains(beside.asLong()) && room.add(beside.asLong())) {
+                    next.add(beside);
+                }
+            }
+        }
+        this.oneByOne.add(room);
+        return room;
+    }
+
+    /**
      * Whether a block of the building can be got at from outside of all its rooms once the rest is there
      */
     boolean isOutside(final int x, final int y, final int z) {
@@ -311,8 +550,50 @@ final class SwarmPlan implements ISchematic {
         return true;
     }
 
+    /**
+     * Whether such a block belongs there, whichever way it will look
+     */
+    boolean comesThere(final int x, final int y, final int z, final BlockState block) {
+        final BlockState wanted = this.building.has(x, y, z) ? this.planned(x, y, z, block) : null;
+        return wanted != null && wanted.getBlock() == block.getBlock() || this.isRightThere(x, y, z, block);
+    }
+
+    void borrows(final Set<Long> borrowed) {
+        this.borrowed = borrowed;
+    }
+
+    /**
+     * Whether that's just a block, and as good to climb on as dirt for somebody who has run out of that
+     */
+    static boolean isPlain(final BlockState state) {
+        return !state.hasBlockEntity() && !(state.getBlock() instanceof FallingBlock) && state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) && MovementHelper.canWalkOnBlockState(state) == Ternary.YES;
+    }
+
     void leaveAlone(final List<SwarmBox> off) {
         this.off = off;
+    }
+
+    /**
+     * Whether something to climb on stands there, where the plan has nothing or something else
+     */
+    boolean isInTheWay(final int x, final int y, final int z, final BlockState current) {
+        return this.isInTheWay(x, y, z, current, false);
+    }
+
+    /**
+     * @param told whether somebody has just said that it has put that there to climb on
+     */
+    boolean isInTheWay(final int x, final int y, final int z, final BlockState current, final boolean told) {
+        return current != null && !current.isAir() && (Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || (told || this.borrowed.contains(BlockPos.asLong(x, y, z))) && isPlain(current))
+                && this.whole.has(x, y, z) && !this.isRightThere(x, y, z, current);
+    }
+
+    /**
+     * Whether nothing ever comes there, in any part of it, or it's this bot's own part, where it knows what comes
+     */
+    boolean staysFree(final int x, final int y, final int z, final BlockState current) {
+        final BlockState wanted = this.building.has(x, y, z) && !this.area.has(x, y, z) ? this.planned(x, y, z, current) : null;
+        return wanted == null || wanted.isAir();
     }
 
     /**
@@ -329,7 +610,7 @@ final class SwarmPlan implements ISchematic {
             return this.planned(x, y, z, current);
         }
         final boolean goes = current != null && !current.isAir() && this.scaffolding.contains(BlockPos.asLong(x, y, z))
-                && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem())
+                && (Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || this.borrowed.contains(BlockPos.asLong(x, y, z)) && isPlain(current))
                 && this.off.stream().noneMatch(box -> box.has(x, y, z)) && !this.isRightThere(x, y, z, current)
                 // whoever closes the ceiling takes out what stands below it, no matter whose it is. not before the rooms are known, that takes a while
                 || this.rooms != null && y < this.area.minY && this.area.has(x, this.area.minY, z) && this.isStep(x, y, z, current);
