@@ -68,6 +68,10 @@ public class ExpensiveWayTest {
      * Stairs up to the south in solid stone, that end after so many steps. The goal is further up
      */
     private static PathCalculationResult search(int steps) {
+        return search(steps, false);
+    }
+
+    private static PathCalculationResult search(int steps, boolean isOneOfSeveral) {
         BlockStateInterface bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
             @Override
             protected BlockState getUncached(int x, int y, int z) {
@@ -89,7 +93,12 @@ public class ExpensiveWayTest {
         Baritone baritone = TestBaritone.with(TestBaritone.context((proxy, method, args) -> {
             throw new UnsupportedOperationException(method.getName());
         }));
-        CalculationContext context = new CalculationContext(baritone, true, null, null, bsi, null, false, false, true, 0, 0) {};
+        CalculationContext context = new CalculationContext(baritone, true, null, null, bsi, null, false, false, true, 0, 0) {
+            @Override
+            public boolean isOneOfSeveral() {
+                return isOneOfSeveral;
+            }
+        };
         BetterBlockPos start = new BetterBlockPos(0, FEET, 0);
         Goal goal = new GoalBlock(0, FEET + 100, 100);
         return new AStarPathFinder(start, start.x, start.y, start.z, goal, new Favoring((IPath) null, context), context).calculate(5_000, 5_000);
@@ -106,5 +115,15 @@ public class ExpensiveWayTest {
     @Test
     public void saysNoWhereThereIsNone() {
         assertFalse(search(2).getPath().isPresent());
+    }
+
+    /**
+     * From a keep's roof one of several jumped onto a step that hung outside, because that was nearer, and had no way on or back from there
+     */
+    @Test
+    public void oneOfSeveralStaysWhereItIsWhenThereIsNoWay() {
+        PathCalculationResult result = search(40, true);
+        assertEquals(PathCalculationResult.Type.FAILURE, result.getType());
+        assertFalse(result.getPath().isPresent());
     }
 }
