@@ -175,6 +175,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int ENOUGH_SHORT_WAYS = 3; // to take it that there's none further round either
     private static final int A_ROW = 4;
     private static final double OPENS_AGAIN = 4; // the last steps lie all over a keep, and on their way from one to the next they went down through floor after floor. somebody had to come back to each of those holes
+    private static final double OPENS_AT_A_BIG_ONE = 2.5; // four of them broke two hundred blocks of a castle while they built it, and a tenth of those was never found again. still less than the ground around it
     private static final double ALONG_THE_WALL = 4; // each step out there is one more to take away, by somebody who gets to it
     private static final double HARD_TO_PUT_BACK = 2.5; // and four of them went out through the logs in the corner of a keep, and then nobody found a spot to put those back upright from. still less than the ground, see SwarmLimits.SPARED
     private static final double NO_OTHER_ONE = 10; // at two and a half times as much a castle still ended eleven panes short
@@ -8620,7 +8621,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     if (!opensForSteps && (keepsAll || !mayBreakKept && schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current))) || undoneTooOften.contains(BetterBlockPos.longHash(x, y, z))) {
                         return COST_INF;
                     }
-                    return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value * (part && tidies ? OPENS_AGAIN : 1) * (isGoneForGood(sch) && (part || !containsBlockState(placeable, sch)) ? NO_OTHER_ONE
+                    return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value * (part && tidies ? OPENS_AGAIN : part && leavesSteps ? OPENS_AT_A_BIG_ONE : 1) * (isGoneForGood(sch) && (part || !containsBlockState(placeable, sch)) ? NO_OTHER_ONE
                             : isGoneForGood(sch) || part && tidies && isTurned(sch) ? HARD_TO_PUT_BACK : 1);
                 } else {
                     // can break if it's wrong
