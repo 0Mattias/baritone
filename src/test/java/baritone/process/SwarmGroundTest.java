@@ -1082,7 +1082,30 @@ public class SwarmGroundTest {
         TestBaritone.set(BuilderProcess.class, this.builder, "mayBreakKept", true); // there was no way without
         TestBaritone.set(BuilderProcess.class, this.builder, "tidies", true);
         final CalculationContext context = this.builder.new BuilderCalculationContext();
-        assertEquals(4 * context.breakCostMultiplierAt(5, 65, 6, Blocks.STONE.defaultBlockState()), context.breakCostMultiplierAt(5, 65, 5, log), 0);
+        final double through = context.breakCostMultiplierAt(5, 65, 5, log);
+        assertEquals(2.5 * context.breakCostMultiplierAt(5, 65, 6, Blocks.STONE.defaultBlockState()), through, 0);
+        assertTrue("but not below it", through < context.breakCostMultiplierAt(6, 62, 6, Blocks.STONE.defaultBlockState()));
+    }
+
+    /**
+     * A block of the wall had become dearer than the ground below it, which nobody puts back. So it dug its way through under the towers
+     */
+    @Test
+    public void ratherOpensTheWallThanTheGroundBetweenTheLastSteps() {
+        this.castle(12);
+        this.yard.stand(1, 64, 1);
+        this.yard.put(8, 66, 8, Blocks.DIRT);
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(SwarmTask.build("x", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, List.of(new int[]{8, 66, 8})));
+        for (int i = 0; i < 5; i++) {
+            this.builderTick(false);
+        }
+        TestBaritone.set(BuilderProcess.class, this.builder, "mayBreakKept", true);
+        final CalculationContext any = this.builder.new BuilderCalculationContext();
+        final double wall = any.breakCostMultiplierAt(5, 66, 8, this.yard.world().getBlockState(new BlockPos(5, 66, 8)));
+        final double below = any.breakCostMultiplierAt(6, 62, 8, Blocks.STONE.defaultBlockState());
+        assertTrue(wall + " and " + below, wall < below);
     }
 
     /**
@@ -1159,9 +1182,11 @@ public class SwarmGroundTest {
         this.ground.quiet();
         this.start(task);
         this.builderTick(false);
+        assertFalse("there may be a way round", this.builder.new BuilderCalculationContext().isTooFarOff(-10, 64, 8));
+        this.builderTick(true);
         final Method onFoot = BuilderProcess.class.getDeclaredMethod("walkOnly", LongOpenHashSet.class);
         onFoot.setAccessible(true);
-        for (final CalculationContext near : List.of(this.builder.new BuilderCalculationContext(), (CalculationContext) onFoot.invoke(this.builder, new LongOpenHashSet()))) { // it came down for a last step and looked at everything as far as it could see
+        for (final CalculationContext near : List.of(this.builder.new BuilderCalculationContext(), (CalculationContext) onFoot.invoke(this.builder, new LongOpenHashSet()))) { // it came down for a last step and looked at everything
             assertFalse(near.isTooFarOff(-9, 64, 24));
             assertTrue(near.isTooFarOff(-10, 64, 8));
             assertTrue(near.isTooFarOff(8, 64, 25));
@@ -1171,12 +1196,39 @@ public class SwarmGroundTest {
         assertFalse("it has to get there first", this.builder.new BuilderCalculationContext().isTooFarOff(41, 64, 8));
     }
 
+    /**
+     * The gate of a walled garden was 25 blocks away. It opened the finished wall instead and left that open, and dug 87 blocks below one that it couldn't break
+     */
+    @Test
+    public void alsoGoesRoundWhereTheOnlyGateIsFarAway() {
+        this.castle(12);
+        this.yard.put(8, 66, 8, Blocks.DIRT);
+        this.yard.stand(1, 64, 1);
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(SwarmTask.build("x", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, List.of(new int[]{8, 66, 8})));
+        this.builderTick(false);
+        final GoalBlock to = new GoalBlock(8, 64, 8);
+        this.goes(to, new BetterBlockPos(4, 64, 8), new BetterBlockPos(4, 64, 10)); // on a busy computer the first one ran out of time there
+        this.builderTick(false);
+        assertFalse("it may find the gate from there", this.builder.new BuilderCalculationContext().isTooFarOff(60, 64, 8));
+        this.goes(to, new BetterBlockPos(4, 64, 8), new BetterBlockPos(60, 64, 8), new BetterBlockPos(8, 64, 8));
+        this.builderTick(false);
+        TestBaritone.set(PathingBehavior.class, this.yard.baritone.getPathingBehavior(), "current", null);
+        this.builderTick(true);
+        assertFalse("it came over there", this.builder.new BuilderCalculationContext().isTooFarOff(60, 64, 8));
+    }
+
     private void goes(final Goal goal, final BetterBlockPos to) {
+        this.goes(goal, new BetterBlockPos(4, 64, 8), to);
+    }
+
+    private void goes(final Goal goal, final BetterBlockPos... over) {
         final PathExecutor path = TestBaritone.allocate(PathExecutor.class);
         final IPath way = (IPath) Proxy.newProxyInstance(IPath.class.getClassLoader(), new Class<?>[]{IPath.class}, (proxy, method, args) -> switch (method.getName()) {
             case "getGoal" -> goal;
-            case "getDest" -> to;
-            case "positions" -> List.of(new BetterBlockPos(4, 64, 8), to);
+            case "getDest" -> over[over.length - 1];
+            case "positions" -> List.of(over);
             case "movements" -> List.of();
             case "equals" -> proxy == args[0];
             case "hashCode" -> 1;
@@ -1696,6 +1748,45 @@ public class SwarmGroundTest {
             turns = TestBaritone.get(LookBehavior.class, this.yard.baritone.getLookBehavior(), "target") == null ? 0 : tick;
         }
         assertTrue("" + turns, turns > 40 && turns < 120);
+    }
+
+    /**
+     * Whoever was on the way through the next one had it shut in front of them at once
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void waitsAgainAtTheNextDoor() {
+        final BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        final BlockState[][][] two = new BlockState[2][1][2];
+        for (int x = 0; x < 2; x++) {
+            two[x][0][0] = door;
+            two[x][0][1] = door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
+            this.yard.put(8 + x, 64, 8, two[x][0][0].setValue(DoorBlock.OPEN, true));
+            this.yard.put(8 + x, 65, 8, two[x][0][1].setValue(DoorBlock.OPEN, true));
+        }
+        this.yard.file("door.schem", two);
+        this.yard.stand(8, 64, 9);
+        this.yard.someoneInTheWayAt("other", 9, 64, 7.65);
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(SwarmTask.build("w", "door.schem", new int[]{8, 64, 8}, new SwarmBox(6, 64, 6, 11, 65, 10), null, List.of()));
+        this.yard.lookingAt = new BlockPos(8, 64, 8);
+        final Map<BetterBlockPos, Integer> opened = (Map<BetterBlockPos, Integer>) TestBaritone.get(BuilderProcess.class, this.builder, "opened");
+        int first = 0;
+        int second = 0;
+        for (int tick = 1; tick < 300 && second == 0; tick++) {
+            TestBaritone.set(LookBehavior.class, this.yard.baritone.getLookBehavior(), "target", null);
+            this.builderTick(false);
+            this.yard.baritone.getInputOverrideHandler().clearAllKeys();
+            if (first == 0 && opened.getOrDefault(new BetterBlockPos(8, 64, 8), 0) > 0) {
+                first = tick;
+                this.yard.put(8, 64, 8, two[0][0][0]);
+                this.yard.put(8, 65, 8, two[0][0][1]);
+            } else if (first > 0 && TestBaritone.get(LookBehavior.class, this.yard.baritone.getLookBehavior(), "target") != null) {
+                second = tick;
+            }
+        }
+        assertTrue(first + " and " + second, first > 0 && second > first + 40);
     }
 
     /**
@@ -3282,6 +3373,48 @@ public class SwarmGroundTest {
      */
     @Test
     public void digsItselfOutWhereOthersAreAtWorkOnlyWhenItIsShutInThere() {
+        this.closedTower();
+        final SwarmTask task = SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 78, 14), null,
+                List.of(new SwarmBox(5, 64, 5, 9, 69, 9), new SwarmBox(2, 64, 12, 14, 78, 14)), false, List.<int[]>of(new int[]{12, 64, 7}));
+        this.start(task);
+        this.builderTick(false);
+        assertTrue("that's for the others", new CalculationContext(this.yard.baritone).isPossiblyProtected(9, 65, 7));
+        TestBaritone.set(BuilderProcess.class, this.builder, "noWayForPart", true);
+        assertFalse("it looks once more", this.ground.look(task).noWay);
+        final CalculationContext shutIn = new CalculationContext(this.yard.baritone);
+        assertFalse(shutIn.isPossiblyProtected(9, 65, 7));
+        assertTrue("not where it isn't", shutIn.isPossiblyProtected(7, 65, 13));
+        this.yard.stand(11, 64, 7);
+        this.ground.look(task);
+        assertTrue("outside it leaves that alone again", new CalculationContext(this.yard.baritone).isPossiblyProtected(9, 65, 7));
+    }
+
+    private static final SwarmBox HALF_A_TOWER = new SwarmBox(5, 64, 5, 7, 69, 9);
+
+    /**
+     * The planner says all of it again a few times a second. With that it was forbidden again at once, for good
+     */
+    @Test
+    public void goesOnDiggingItselfOutWhenItIsToldTheSameAgain() {
+        this.closedTower();
+        final SwarmTask task = this.besideTheTower(HALF_A_TOWER, new SwarmBox(8, 64, 5, 9, 69, 9));
+        this.start(task);
+        this.builderTick(false);
+        TestBaritone.set(BuilderProcess.class, this.builder, "noWayForPart", true);
+        assertFalse(this.ground.look(task).noWay);
+        assertFalse(new CalculationContext(this.yard.baritone).isPossiblyProtected(5, 65, 7));
+        final SwarmTask again = this.besideTheTower(new SwarmBox(5, 64, 5, 7, 69, 9), new SwarmBox(8, 64, 5, 9, 69, 9));
+        assertTrue(task.goesOnWith(again));
+        this.ground.update(again);
+        assertFalse("said again", new CalculationContext(this.yard.baritone).isPossiblyProtected(5, 65, 7));
+        assertTrue(new CalculationContext(this.yard.baritone).isPossiblyProtected(9, 65, 7));
+        this.yard.stand(8, 65, 7);
+        TestBaritone.set(BuilderProcess.class, this.builder, "noWayForPart", true);
+        assertFalse(this.ground.look(again).noWay);
+        assertFalse("in the other half of it", new CalculationContext(this.yard.baritone).isPossiblyProtected(9, 65, 7));
+    }
+
+    private void closedTower() {
         final BlockState[][][] tower = new BlockState[5][5][6];
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 5; z++) {
@@ -3298,19 +3431,10 @@ public class SwarmGroundTest {
         this.yard.inventory.setItem(0, new ItemStack(Items.DIRT, 5));
         this.yard.put(12, 64, 7, Blocks.DIRT);
         this.yard.stand(7, 65, 7);
-        final SwarmTask task = SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 78, 14), null,
-                List.of(new SwarmBox(5, 64, 5, 9, 69, 9), new SwarmBox(2, 64, 12, 14, 78, 14)), false, List.<int[]>of(new int[]{12, 64, 7}));
-        this.start(task);
-        this.builderTick(false);
-        assertTrue("that's for the others", new CalculationContext(this.yard.baritone).isPossiblyProtected(9, 65, 7));
-        TestBaritone.set(BuilderProcess.class, this.builder, "noWayForPart", true);
-        assertFalse("it looks once more", this.ground.look(task).noWay);
-        final CalculationContext shutIn = new CalculationContext(this.yard.baritone);
-        assertFalse(shutIn.isPossiblyProtected(9, 65, 7));
-        assertTrue("not where it isn't", shutIn.isPossiblyProtected(7, 65, 13));
-        this.yard.stand(11, 64, 7);
-        this.ground.look(task);
-        assertTrue("outside it leaves that alone again", new CalculationContext(this.yard.baritone).isPossiblyProtected(9, 65, 7));
+    }
+
+    private SwarmTask besideTheTower(final SwarmBox... others) {
+        return SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 78, 14), null, List.of(others), false, List.<int[]>of(new int[]{12, 64, 7}));
     }
 
     /**
@@ -4338,6 +4462,33 @@ public class SwarmGroundTest {
             return answers.size() == 1;
         });
         assertTrue(answers + "", answers.get(0).contains("[1,64,5]") && answers.get(0).contains("[1,65,5]"));
+    }
+
+    /**
+     * The last look takes in two blocks around the building, and it climbs up to three beside that. A column four beside a tower stayed
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void saysWhereAllItsStepsAreBesideTheBuilding() {
+        final Set<Long> steps = (Set<Long>) TestBaritone.get(SwarmGround.class, this.ground, "scaffolding");
+        this.start(SwarmTask.build("w", "house.schem", new int[]{4, 64, 4}, new SwarmBox(2, 64, 2, 9, 68, 9), null, List.of()));
+        for (int x = 8; x < 13; x++) {
+            this.yard.put(x, 64, 5, Blocks.COBBLESTONE);
+            steps.add(BlockPos.asLong(x, 64, 5));
+        }
+        assertNull(this.ground.ask(3, what("house.schem", "[4,64,4]", "[[2,64,2],[9,68,9]]")));
+        final List<String> answers = new ArrayList<>();
+        await(() -> {
+            this.ground.tick();
+            final JsonObject answer = this.ground.answer();
+            if (answer != null) {
+                answers.add(answer.getAsJsonObject("what").get("steps") + "");
+            }
+            return answers.size() == 1;
+        });
+        for (int x = 8; x < 13; x++) {
+            assertTrue(x + " " + answers, answers.get(0).contains("[" + x + ",64,5]"));
+        }
     }
 
     @Test
