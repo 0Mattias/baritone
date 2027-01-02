@@ -241,7 +241,7 @@ mod tests {
             let u = Up::Work(Report { bot: "a".into(), t: 3, n: 7, job: "w3".into(), how, need: goods.clone(), extra: 2, bag: goods.clone(), room: 20, rod: 0 });
             assert_eq!(Up::read(&u.line()).unwrap(), u);
         }
-        for what in [Sight::Build { need: goods.clone(), extra: 1, steps: vec![a] }, Sight::Build { need: goods.clone(), extra: 1, steps: vec![] }, Sight::Crops { ripe: 1, growing: 2, bare: 3, most: None }, Sight::Crops { ripe: 1, growing: 2, bare: 3, most: Some("wheat".into()) }, Sight::Water { water: vec![a], stands: vec![] }, Sight::Nothing { why: "has no plan".into() }] { let u = Up::Seen { bot: "a".into(), t: 3, id: 9, what }; assert_eq!(Up::read(&u.line()).unwrap(), u); }
+        for what in [Sight::Build { need: goods.clone(), extra: 1, steps: vec![a], lying: 1 }, Sight::Build { need: goods.clone(), extra: 1, steps: vec![], lying: 0 }, Sight::Crops { ripe: 1, growing: 2, bare: 3, most: None }, Sight::Crops { ripe: 1, growing: 2, bare: 3, most: Some("wheat".into()) }, Sight::Water { water: vec![a], stands: vec![] }, Sight::Nothing { why: "has no plan".into() }] { let u = Up::Seen { bot: "a".into(), t: 3, id: 9, what }; assert_eq!(Up::read(&u.line()).unwrap(), u); }
         let u = Up::Chest { bot: "a".into(), t: 3, at: a, holds: goods, room: 20 };
         assert_eq!(Up::read(&u.line()).unwrap(), u);
         // The examples of LINK.md.

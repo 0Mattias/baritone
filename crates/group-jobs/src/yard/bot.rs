@@ -512,7 +512,7 @@ impl Bot {
                 let mut need = Goods::new();
                 for (_, b) in n { *need.entry(b.name().into()).or_default() += 1; }
                 for p in &extra { if let Some(b) = grid.want(*p).filter(|b| b.solid()) { *need.entry(b.name().into()).or_default() += 1; } }
-                Seen::Build { need, extra: extra.len() as u32, steps: extra }
+                Seen::Build { need, extra: extra.len() as u32, lying: 0, steps: extra }
             }
             Glance::Crops { area } => {
                 let (mut ripe, mut growing, mut bare) = (0, 0, 0);

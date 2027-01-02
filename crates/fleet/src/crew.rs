@@ -92,7 +92,7 @@ impl Walkers for Crew {
             }
             Up::Chest { bot, t, at, holds, room } => plan::Up::Chest { bot: bot.clone(), t: *t, at: pos(*at), holds: own(holds), room: *room },
             Up::Seen { bot, t, id, what } => plan::Up::Seen { bot: bot.clone(), t: *t, id: *id, what: match what {
-                Sight::Build { need, extra, steps } => Seen::Build { need: own(need), extra: *extra, steps: steps.iter().copied().map(pos).collect() },
+                Sight::Build { need, extra, steps, lying } => Seen::Build { need: own(need), extra: *extra, lying: *lying, steps: steps.iter().copied().map(pos).collect() },
                 Sight::Crops { ripe, growing, bare, most } => Seen::Crops { ripe: *ripe, growing: *growing, bare: *bare, most: most.as_deref().map(Into::into) },
                 Sight::Water { water, stands } => Seen::Water { water: water.iter().copied().map(pos).collect(), stands: stands.iter().copied().map(pos).collect() },
                 Sight::Nothing { why } => Seen::Nothing { why: why.clone() },

@@ -117,7 +117,7 @@ pub struct State {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Seen {
     /// `steps` is where it has put something to climb on.
-    Build { need: Goods, extra: u32, steps: Vec<Pos> },
+    Build { need: Goods, extra: u32, lying: u32, steps: Vec<Pos> },
     /// `most` is the block that most of it is.
     Crops { ripe: u32, growing: u32, bare: u32, most: Option<Item> },
     /// Water on top with nothing over it, and dry places beside it to stand on.

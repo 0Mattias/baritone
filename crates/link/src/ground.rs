@@ -66,8 +66,9 @@ pub enum Glance {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "of", rename_all = "lowercase")]
 pub enum Sight {
-    /// `steps` is where it has put something to climb on, when `area` is all of the building and more.
-    Build { need: Goods, extra: u32, #[serde(default, skip_serializing_if = "Vec::is_empty")] steps: Vec<Spot> },
+    /// `steps` is where it has put something to climb on, when `area` is all of the building and more, and `lying` how many of the
+    /// `extra` are only things that lie around.
+    Build { need: Goods, extra: u32, #[serde(default, skip_serializing_if = "Vec::is_empty")] steps: Vec<Spot>, #[serde(default)] lying: u32 },
     Crops { ripe: u32, growing: u32, bare: u32, /** What most of it is, by the name of the block. */ #[serde(default, skip_serializing_if = "Option::is_none")] most: Option<String> },
     /// Water on top with nothing over it, and dry places beside it to stand on. At most 1500 of each: a line has an end.
     Water { water: Vec<Spot>, stands: Vec<Spot> },
