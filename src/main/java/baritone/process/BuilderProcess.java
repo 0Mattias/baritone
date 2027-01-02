@@ -182,6 +182,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final double HARD_TO_PUT_BACK = 2.5; // and four of them went out through the logs in the corner of a keep, and then nobody found a spot to put those back upright from. still less than the ground, see SwarmLimits.SPARED
     private static final double NO_OTHER_ONE = 10; // at two and a half times as much a castle still ended eleven panes short
     private static final int IN_VAIN_TICKS = 400;
+    private static final int MOST_TO_LOOK_THROUGH = 2_000_000; // blocks of a plan, in one go
     private static final int MAX_AT_ONCE = 8;
     private static final Set<Block> GROUND = ImmutableSet.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT, Blocks.PODZOL, Blocks.MYCELIUM, Blocks.MUD, Blocks.CLAY, Blocks.SAND, Blocks.RED_SAND, Blocks.GRAVEL,
             Blocks.STONE, Blocks.GRANITE, Blocks.DIORITE, Blocks.ANDESITE, Blocks.TUFF, Blocks.CALCITE, Blocks.DEEPSLATE, Blocks.SANDSTONE, Blocks.RED_SANDSTONE, Blocks.TERRACOTTA, Blocks.SNOW_BLOCK, Blocks.NETHERRACK, Blocks.SOUL_SAND, Blocks.SOUL_SOIL, Blocks.BASALT, Blocks.BLACKSTONE, Blocks.END_STONE);
@@ -426,6 +427,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private LongOpenHashSet observedCompleted; // positions that are completed even if they're out of render distance and we can't make sure right now
     private String name;
     private ISchematic realSchematic;
+    private Set<Item> climbedOnInThePlan; // of what there is to climb on, null until somebody asks
     private ISchematic schematic;
     private Vec3i origin;
     private ResourceKey<Level> dimension; // the one that origin is in, from the first tick on
@@ -712,6 +714,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.dimension = null;
         this.schematic = schematic;
         this.realSchematic = null;
+        this.climbedOnInThePlan = null;
         if (!Baritone.settings().buildSubstitutes.value.isEmpty()) {
             this.schematic = new SubstituteSchematic(this.schematic, Baritone.settings().buildSubstitutes.value);
         }
@@ -970,6 +973,35 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     @Override
     public boolean isActive() {
         return schematic != null;
+    }
+
+    /**
+     * Whether what it climbs on is also something that it builds with. What the plan has nothing of goes first then
+     */
+    public boolean isInThePlan(Item item) {
+        if (climbedOnInThePlan == null) {
+            climbedOnInThePlan = new HashSet<>();
+            ISchematic whole = realSchematic != null ? realSchematic : schematic;
+            List<Item> toClimbOn = Baritone.settings().acceptableThrowawayItems.value;
+            if (whole instanceof SwarmPlan) {
+                toClimbOn.stream().filter(((SwarmPlan) whole)::isInThePlan).forEach(climbedOnInThePlan::add);
+            } else if (whole != null && (long) whole.widthX() * whole.heightY() * whole.lengthZ() <= MOST_TO_LOOK_THROUGH) {
+                BlockState air = Blocks.AIR.defaultBlockState();
+                for (int y = 0; y < whole.heightY(); y++) {
+                    for (int z = 0; z < whole.lengthZ(); z++) {
+                        for (int x = 0; x < whole.widthX(); x++) {
+                            if (whole.inSchematic(x, y, z, air)) {
+                                Item there = whole.desiredState(x, y, z, air, Collections.emptyList()).getBlock().asItem();
+                                if (toClimbOn.contains(there)) {
+                                    climbedOnInThePlan.add(there);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return climbedOnInThePlan.contains(item);
     }
 
     public BlockState placeAt(int x, int y, int z, BlockState current) {
