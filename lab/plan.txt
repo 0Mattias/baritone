@@ -1,4 +1,4 @@
-# hundredth run: first flights on H1 and S3-5 that don't turn around at full speed, and where each bot gets hurt at a keep
-V-h1*14 | known_J | wallm | --n 6 --only H1
+# hundred and first run: first flights on H1 and S3-5 that wait a quarter of a second before they turn around at full speed, and where each bot gets hurt at a keep
+V-h1*16 | known_J | wallm | --n 6 --only H1
 V-s35*4 | known_J | wallm | --n 6 --only S3-5
 V-keep*3 | crews | i66 | --kinds keep --limit 1000 --small
