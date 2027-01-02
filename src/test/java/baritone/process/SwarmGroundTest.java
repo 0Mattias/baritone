@@ -866,7 +866,7 @@ public class SwarmGroundTest {
      */
     @Test
     public void waitsForSomebodyBesideItOnlyForAWhile() throws ReflectiveOperationException {
-        this.yard.inventory.items.set(20, new ItemStack(Items.STONE, 1));
+        this.yard.inventory.getNonEquipmentItems().set(20, new ItemStack(Items.STONE, 1));
         PathingCommand command = this.buildOne(Blocks.STONE.defaultBlockState());
         final BetterBlockPos stand = new BetterBlockPos(7, 64, 8);
         this.yard.someoneInTheWayAt("Alpha", 8.5, 64, 6.5);
