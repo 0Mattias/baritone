@@ -1541,6 +1541,36 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Two logs on top of each other in the corner of a keep, and all around both the walls stood. Each was open only to the other one, so neither
+     * counted as closed in, and four said one after the other that it can't be done
+     */
+    @Test
+    public void opensAWayToTwoThatAreClosedInTogether() {
+        final BlockState[][][] cube = new BlockState[3][3][4];
+        for (int x = 0; x < 3; x++) {
+            for (int y = 0; y < 4; y++) {
+                for (int z = 0; z < 3; z++) {
+                    final boolean log = x == 1 && z == 1 && (y == 1 || y == 2);
+                    cube[x][z][y] = (log ? Blocks.SPRUCE_LOG : Blocks.OAK_PLANKS).defaultBlockState();
+                    this.yard.put(8 + x, 64 + y, 8 + z, log ? Blocks.AIR : Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        this.yard.file("cube.schem", cube);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.items.set(1, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.inventory.items.set(2, new ItemStack(Items.SPRUCE_LOG, 2));
+        this.yard.stand(1, 64, 9);
+        this.start(SwarmTask.build("w", "cube.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 10, 67, 10), null, List.of()));
+        PathingCommand command = null;
+        for (int tick = 0; tick < 20 && (command == null || command.goal == null); tick++) {
+            command = this.builderTick(false);
+        }
+        assertFalse("gives up", this.builder.isPaused());
+        assertNotNull(command.goal);
+    }
+
+    /**
      * What it takes to click on has a block above it, so nobody gets on top of that to put it there
      */
     @Test
