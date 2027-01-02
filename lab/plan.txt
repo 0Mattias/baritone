@@ -1,25 +1,25 @@
-# hundred and fourteenth run: group 42 with the second look at 41, out of chests with exactly enough, and all the rest once more
-S-stockcastle*5 | crews | i66 | --kinds castle --limit 2400 --small --food --stock --ms 100
-S-foodstock*4 | crews | i66 | --kinds keep --limit 1500 --small --food --stock --ms 100
-S-foodcastle*1 | crews | i66 | --kinds castle --limit 2400 --small --food --ms 100
-S-castle*2 | crews | i66 | --kinds castle --limit 2400 --small --ms 100
-S-keep*2 | crews | i66 | --kinds keep --limit 1000 --small --ms 100
-S-hall*2 | crews | i66 | --kinds hall --limit 1800 --small
-S-stockhall*1 | crews | i66 | --kinds hall --limit 1800 --small --stock --ms 100
-S-round*1 | crews | i66 | --kinds round --limit 1000 --small --food
-S-hill*1 | crews | i66 | --kinds keep --limit 1500 --small --food --hill --ms 100
-S-1.21.4 | versions | i66 | start 1 3 10
-S-1.21.5 | versions | i66.1.21.5 | start 1 3 10
-S-1.21.8 | versions | i66.1.21.8 | start 1 3 10
-S-1.21.10 | versions | i66.1.21.10 | start 1 3 10
-S-1.21.11 | versions | i66.1.21.11 | start 1 3 10
-S-26.1 | versions | i66.26.1 | start 1 3 10
-S-26.2 | versions | i66.26.2 | start 1 3 10
-S-random*2 | known_P | i66 | random --n 66 --first 2{i}00
-S-keep4s | known_S7 | i66 | keep4s
-S-hall0 | known_B5 | i66 | hall0,keep4
-S-houses | together | i66 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-S-holes | known_E | i66 | holes,rooms,shell,box
-S-corner | corner | i66 | --n 10
-S-log4 | known_D7 | i66 | crew --only log9wall --modes whole --crew 4 --n 6
-S-house*3 | known_G4 | i66 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300
+# 42 with walls dearer while it goes up, and what the plan doesn't need goes first
+T-stockcastle*6 | crews | i66 | --kinds castle --limit 2400 --small --food --stock --ms 100
+T-foodstock*6 | crews | i66 | --kinds keep --limit 1500 --small --food --stock --ms 100
+T-foodcastle*1 | crews | i66 | --kinds castle --limit 2400 --small --food --ms 100
+T-castle*2 | crews | i66 | --kinds castle --limit 2400 --small --ms 100
+T-keep*2 | crews | i66 | --kinds keep --limit 1000 --small --ms 100
+T-hall*2 | crews | i66 | --kinds hall --limit 1800 --small
+T-stockhall*1 | crews | i66 | --kinds hall --limit 1800 --small --stock --ms 100
+T-round*1 | crews | i66 | --kinds round --limit 1000 --small --food
+T-hill*1 | crews | i66 | --kinds keep --limit 1500 --small --food --hill --ms 100
+T-1.21.4 | versions | i66 | start 1 3 10
+T-1.21.5 | versions | i66.1.21.5 | start 1 3 10
+T-1.21.8 | versions | i66.1.21.8 | start 1 3 10
+T-1.21.10 | versions | i66.1.21.10 | start 1 3 10
+T-1.21.11 | versions | i66.1.21.11 | start 1 3 10
+T-26.1 | versions | i66.26.1 | start 1 3 10
+T-26.2 | versions | i66.26.2 | start 1 3 10
+T-random*2 | known_P | i66 | random --n 66 --first 2{i}00
+T-keep4s | known_S7 | i66 | keep4s
+T-hall0 | known_B5 | i66 | hall0,keep4
+T-houses | together | i66 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+T-holes | known_E | i66 | holes,rooms,shell,box
+T-corner | corner | i66 | --n 10
+T-log4 | known_D7 | i66 | crew --only log9wall --modes whole --crew 4 --n 6
+T-house*3 | known_G4 | i66 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300

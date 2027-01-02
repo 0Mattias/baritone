@@ -355,13 +355,13 @@ i65.1.21.10 a8312405959ea890379fd6dea32cfbf6af531ea2 1.21.10 claude/second-look-
 i65.1.21.11 099b783ae63289b3738b0eee720356ed309dee3e 1.21.11 claude/second-look-38-1.21.11: groups 37 and 38 as the review has closed them
 i65.26.1 98c5cbe06d1f334aa601283df9ca6a618fc2ed0c 26.1.2 claude/second-look-38-26.1: groups 37 and 38 as the review has closed them
 i65.26.2 a6c982d1d83d4c640235c2f81fe7a4d3814194c6 26.2 claude/second-look-38-26.2: groups 37 and 38 as the review has closed them
-i66 15822eadff0e3f2ecb12f4e1591f5f3a6bb52ce0 claude/fork-next-40: groups 39 and 40 on top of 37 and 38
-i66.1.21.5 c63d2a35dd553ade35f24ed1771bef985b449a31 1.21.5 claude/fork-next-40-1.21.5: groups 39 and 40 on top of 37 and 38
-i66.1.21.8 8c6eb87517da8ba38b2d9792327523a7f52ad6a3 1.21.8 claude/fork-next-40-1.21.8: groups 39 and 40 on top of 37 and 38
-i66.1.21.10 a0685b8495978ac48c9e8c58c91c73c63ae8bec0 1.21.10 claude/fork-next-40-1.21.10: groups 39 and 40 on top of 37 and 38
-i66.1.21.11 3915e54ab137cb0ce4595049f846aaaa3698af94 1.21.11 claude/fork-next-40-1.21.11: groups 39 and 40 on top of 37 and 38
-i66.26.1 f6d827314add7fcbbde8968c53b3f360159b9334 26.1.2 claude/fork-next-40-26.1: groups 39 and 40 on top of 37 and 38
-i66.26.2 3996c2326948810398bf4f8cc8877539e434ef32 26.2 claude/fork-next-40-26.2: groups 39 and 40 on top of 37 and 38
+i66 a912353e68e1a88fdcbadfa0686d8399246b819e claude/fork-next-40: groups 39 and 40 on top of 37 and 38
+i66.1.21.5 827d27e0f97b8a097040a23479c6697d4aff0934 1.21.5 claude/fork-next-40-1.21.5: groups 39 and 40 on top of 37 and 38
+i66.1.21.8 42f7b067656355a20610c33027d0f465aa73459d 1.21.8 claude/fork-next-40-1.21.8: groups 39 and 40 on top of 37 and 38
+i66.1.21.10 5a5193b85724b702baa16694678862cc2837a128 1.21.10 claude/fork-next-40-1.21.10: groups 39 and 40 on top of 37 and 38
+i66.1.21.11 4ec4c4c14728b98679faf02e7a152d793ecafbc9 1.21.11 claude/fork-next-40-1.21.11: groups 39 and 40 on top of 37 and 38
+i66.26.1 2d96b26f1270502f8e9142f08f44dd52f4c10ab6 26.1.2 claude/fork-next-40-26.1: groups 39 and 40 on top of 37 and 38
+i66.26.2 be8c9f5055cfc9c7be9a55b22993704ffd520073 26.2 claude/fork-next-40-26.2: groups 39 and 40 on top of 37 and 38
 wall b333c14412f21be65f820df0549b83b33fc15474 claude/look-wall-40: group 40 that writes down each tick of a flight, never to be merged
 wallm c3233d0d57ff3a350f36d9f3a3bbbb9d377c068d claude/look-wall-42: the same, and it doesn't turn around at full speed close to a wall, never to be merged
 i67 cef5456f47f8475b20f9acd7789eb270acba438f claude/fork-next-41: group 40 and how many of what has to go only lie around
