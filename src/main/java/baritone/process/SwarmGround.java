@@ -446,7 +446,12 @@ final class SwarmGround implements SwarmWork.Ground {
      * Where the others are at work
      */
     private List<SwarmBox> offFor(final SwarmTask task) {
-        return this.around.isEmpty() ? task.off : task.off.stream().filter(box -> !this.around.contains(box)).collect(Collectors.toList());
+        return this.around.isEmpty() ? task.off : task.off.stream().filter(box -> !this.digsIn(box)).collect(Collectors.toList());
+    }
+
+    // the planner says the same again every now and then, and that's another box with the same corners
+    private boolean digsIn(final SwarmBox box) {
+        return this.around.stream().anyMatch(other -> other.toString().equals(box.toString()));
     }
 
     private List<SwarmBox> around(final SwarmTask task) {
@@ -602,9 +607,9 @@ final class SwarmGround implements SwarmWork.Ground {
      */
     private boolean isHopeless(final SwarmTask task) {
         // in a tower room without a door two of them stood for four minutes, as all around them was for the others to clear up
-        final List<SwarmBox> shutsIn = task.kind == SwarmTask.Kind.BUILD && !task.leave && this.around.isEmpty() ? this.around(task) : Collections.emptyList();
-        if (!shutsIn.isEmpty()) {
-            this.around = shutsIn;
+        final List<SwarmBox> shutsIn = task.kind == SwarmTask.Kind.BUILD && !task.leave ? this.around(task) : Collections.emptyList();
+        if (!shutsIn.stream().allMatch(this::digsIn)) { // on its way out it may have come to where yet another one is at work
+            this.around = Stream.concat(this.around.stream(), shutsIn.stream()).collect(Collectors.toList());
             this.allowedAt = this.ticks;
             this.update(task);
             baritone.getPathingBehavior().softCancelIfSafe();
@@ -811,7 +816,7 @@ final class SwarmGround implements SwarmWork.Ground {
             this.isNearlyWhole = false;
             for (final int[] step : task.steps) { // and what it has put there itself since they all said where theirs are
                 final BlockState there = this.seen(step[0], step[1], step[2]); // not there yet when it's on its way back from a chest
-                if (there == null && this.plan.whole.has(step[0], step[1], step[2]) || this.plan.isInTheWay(step[0], step[1], step[2], there, true)) {
+                if (there == null && this.plan.mayClimbAt(step[0], step[1], step[2]) || this.plan.isInTheWay(step[0], step[1], step[2], there, true)) {
                     this.scaffolding.add(BlockPos.asLong(step[0], step[1], step[2]));
                     if (there == null || !this.plan.isInTheWay(step[0], step[1], step[2], there)) {
                         this.borrowed.add(BlockPos.asLong(step[0], step[1], step[2])); // whoever said so had no dirt left
