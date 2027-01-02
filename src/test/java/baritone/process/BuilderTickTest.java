@@ -894,6 +894,23 @@ public class BuilderTickTest {
     }
 
     /**
+     * Nothing of a pane is left, and there may be no other. A wall is all there again afterwards
+     */
+    @Test
+    public void ratherGoesThroughTheWallThanThroughTheWindow() {
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        put(10, 64, 10, Blocks.GLASS);
+        put(11, 64, 10, Blocks.STONE);
+        standAt(3, 64, 14);
+        builder.build("wall", new StaticSchematic(new BlockState[][][]{{{Blocks.GLASS.defaultBlockState()}}, {{stone}}, {{stone}}}), new Vec3i(10, 64, 10));
+        CalculationContext way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        double pane = way.breakCostMultiplierAt(10, 64, 10, Blocks.GLASS.defaultBlockState());
+        double wall = way.breakCostMultiplierAt(11, 64, 10, stone);
+        assertTrue(pane + " and " + wall, pane >= 2 * wall && wall > 1);
+    }
+
+    /**
      * One block up with nothing beside it, so we put dirt there to climb on. That is to go again, but not before there's a
      * furnace on it, or we'd put it back for ever
      */
