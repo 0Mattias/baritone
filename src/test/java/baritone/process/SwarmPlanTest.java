@@ -390,4 +390,24 @@ public class SwarmPlanTest {
         assertEquals(planks, part.desiredState(4, 3, 3, planks, Collections.emptyList()));
         assertNull("nothing outside of the plan is wanted", this.part(-2, 0, 0, 5, 2, 3).wanted(X - 1, Y, Z, Blocks.OAK_LOG.defaultBlockState()));
     }
+
+    /**
+     * With a cellar the ground is further up than its lowest block
+     */
+    @Test
+    public void picksUpOnTheGroundFloorOfAHouseWithACellar() {
+        final BlockState[][][] house = new BlockState[7][7][10];
+        for (int x = 0; x < 7; x++) {
+            for (int z = 0; z < 7; z++) {
+                for (int y = 0; y < 10; y++) {
+                    final boolean isWall = (x % 6 == 0 || z % 6 == 0) && !(z == 0 && x == 3 && (y == 5 || y == 6));
+                    house[x][z][y] = (y == 0 || y == 4 || y == 9 || isWall ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+                }
+            }
+        }
+        final SwarmPlan plan = new SwarmPlan(new StaticSchematic(house), new int[]{2, 59, 2}, new SwarmBox(-1, 59, -1, 11, 71, 11), new HashSet<>());
+        final SwarmPlan.Count.BlockGetter world = (x, y, z) -> (y < 64 ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+        assertFalse(plan.isOutOfReach(drop(5, 64, 5), world));
+        assertTrue("on the roof", plan.isOutOfReach(drop(5, 69, 5), world));
+    }
 }
