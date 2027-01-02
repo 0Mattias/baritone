@@ -4145,12 +4145,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         boolean mayDrop = part && tidies;
         SwarmPlan plan = partOf;
         List<Player> others = mayDrop ? othersAbout() : Collections.emptyList();
-        // to a step that hangs high up on the outside of a tower there is no other way than right below it
+        // to a step that hangs high up on the outside of a tower there is no other way than right below it. and never along the wall, they took one
+        // another's bridges for steps, and went on from those, all around a keep
+        boolean keepsOff = mayClimbBeside != null && mayClimbBeside.keepsOffTheWalls;
+        boolean onlyRightBelow = keepsOff || plan != null && mayDrop && !mayBreakKept;
+        int aside = keepsOff ? 0 : 1; // there may be a walk or a lower roof below it
         List<BetterBlockPos> hangOutThere = plan == null ? Collections.emptyList() : climbsFor.stream().filter(pos -> plan.isHighOutside(pos.x, pos.y, pos.z)).collect(Collectors.toList());
         return new CalculationContext(baritone, true) {
             @Override
             public double costOfPlacingAt(int x, int y, int z, BlockState current) {
-                if (mayClimbBeside == null || mayClimbBeside.keepsOffTheWalls && plan.isHighOutside(x, y, z) && hangOutThere.stream().noneMatch(pos -> Math.abs(pos.x - x) + Math.abs(pos.z - z) <= 1)) { // it bridged all around below the eaves
+                if (mayClimbBeside == null || onlyRightBelow && plan.isHighOutside(x, y, z) && hangOutThere.stream().noneMatch(pos -> y < pos.y && Math.abs(pos.x - x) + Math.abs(pos.z - z) <= aside)) { // it bridged all around below the eaves
                     return COST_INF;
                 }
                 BlockState desired = mayClimbBeside.getSchematic(x, y, z, current);
