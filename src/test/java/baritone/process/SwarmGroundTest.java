@@ -1087,6 +1087,36 @@ public class SwarmGroundTest {
     }
 
     /**
+     * It stood on a step outside a tower, with nothing around it any more. So it tried all the others in turn, and went all the way down for the
+     * first that it found a way to, though ten more hung up there
+     */
+    @Test
+    public void putsAStepDownWhereItGetsNowhere() {
+        for (final boolean nowhere : new boolean[]{false, true}) {
+            this.castle(12);
+            this.yard.put(3, 74, 6, Blocks.DIRT);
+            this.yard.put(3, 73, 12, Blocks.DIRT);
+            this.yard.put(3, 65, 8, Blocks.DIRT);
+            this.yard.stand(3, 75, 6);
+            this.ground.drop();
+            this.ground.quiet();
+            this.start(SwarmTask.build("x", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, List.of(new int[]{3, 74, 6}, new int[]{3, 73, 12}, new int[]{3, 65, 8})));
+            for (int i = 0; i < 20 && ((Set<?>) TestBaritone.get(BuilderProcess.class, this.builder, "nowDown")).isEmpty(); i++) {
+                this.builderTick(i > 0); // first on foot only
+            }
+            final PathingBehavior pathing = this.yard.baritone.getPathingBehavior();
+            assertEquals(false, TestBaritone.get(BuilderProcess.class, this.builder, "digsToSteps"));
+            TestBaritone.set(PathingBehavior.class, pathing, "calcFailedLastTick", true);
+            TestBaritone.set(PathingBehavior.class, pathing, "calcGotNowhere", nowhere);
+            this.builderTick(true);
+            TestBaritone.set(PathingBehavior.class, pathing, "calcFailedLastTick", false);
+            assertEquals(nowhere, TestBaritone.get(BuilderProcess.class, this.builder, "digsToSteps"));
+            final Set<?> now = (Set<?>) TestBaritone.get(BuilderProcess.class, this.builder, "nowDown");
+            assertEquals("" + now, nowhere, now.contains(new BetterBlockPos(3, 73, 12)));
+        }
+    }
+
+    /**
      * To a room that was closed it looked for a way all over the land, for ten seconds each time, and then went up somewhere on the outside
      */
     @Test
