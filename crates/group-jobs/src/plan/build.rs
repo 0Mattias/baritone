@@ -162,6 +162,9 @@ const SCAFFOLD_MOST: u32 = 64;
 const SCAFFOLD_LEAST: u32 = 12;
 /// What else will do, where there is more of it than the building still needs. Baritone climbs with these too.
 const INSTEAD: [&str; 3] = ["cobblestone", "stone", "netherrack"];
+/// The way to a pile of steps takes as long as so many of them. The last six at a castle were in the tips of two towers and in a room, and one went
+/// for all of them while the other three stood there.
+const THE_WAY_THERE: usize = 5;
 /// For fewer steps than this nobody else sets out to take them down. But whoever still stands on one has to come down from it.
 const ENOUGH_STEPS: usize = 6;
 /// With so many left while others have nothing to do they are shared out again. So long after the last time, and so often.
@@ -474,7 +477,7 @@ impl Build {
             && matches!(&b.order, Some(o) if matches!(o.act, Act::Go { .. }) && matches!(b.on(o.task), On::NotYet | On::Going)))
     }
     /// Steps that touch each other are one way down. Two shared one in the stairwell of a keep: one stood on top of it, the other took it
-    /// out from below, and then neither could take the rest.
+    /// out from below, and then neither could take the rest. And how much work each of them is.
     fn piles(&self) -> Vec<(Area, usize)> {
         let mut left: BTreeSet<(i32, i32, i32)> = self.steps.iter().map(|s| (s.x, s.y, s.z)).collect();
         let mut piles = vec![];
@@ -489,7 +492,7 @@ impl Build {
                 }
                 i += 1;
             }
-            let n = seen.len();
+            let n = seen.len() + THE_WAY_THERE;
             piles.extend(Area::round(seen.into_iter().map(|(x, y, z)| Pos { x, y, z })).map(|a| (a, n)));
         }
         piles
@@ -1172,11 +1175,11 @@ mod tests {
         let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
         let (m, nobody) = (&mut y.boss, BTreeSet::new());
         let desk = &mut Desk { called: &nobody, now: 1000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
-        for (steps, hands) in [(10, 1), (14, 2), (100, 4)] {
+        for (steps, hands) in [(1, 1), (2, 2), (10, 4), (100, 4)] {
             let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
             b.climbed = ids.iter().cloned().collect();
             assert!(b.sweep(desk));
-            for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 10, None); }
+            for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), steps as u32, None); }
             (b.gathers, b.steps) = (true, s.area.all().step_by(s.area.all().count() / steps).take(steps).collect());
             let acts = b.plan(desk, &ids).acts;
             let work: Vec<_> = acts.values().filter_map(|(_, a)| match a { Act::Build { area, off, leave, steps, .. } => Some((*area, off.clone(), *leave, steps.clone())), _ => None }).collect();
