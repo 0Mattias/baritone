@@ -2745,7 +2745,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (!recalc(bcc)) {
             climbsForTheLast = false;
-            if (waitsForItsTurn() || baritone.getPathingBehavior().getPlacedBlocks().waitsForAnswer()) {
+            if (waitsForItsTurn()) {
                 return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
             if (inLayers() && layer * layerHeight() < stopAtHeight) {
@@ -2772,6 +2772,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 stepsStay = false;
                 incorrectPositions = null;
                 return onTick(false, isSafeToCancel, recursions + 1);
+            }
+            // not before the steps are gone. digging is a click as well, and he let go of each of them until that was answered, and began it anew
+            if (baritone.getPathingBehavior().getPlacedBlocks().waitsForAnswer()) {
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
             if (!dams.isEmpty()) {
                 BlockStateInterface bsi = bcc.bsi;
@@ -3619,7 +3623,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (isActive() && part) {
             onItsWay.add(pos);
         }
-        if (isActive() && (!part || tidies && takesFootingDown) && origin != null && (!takesFootingDown || climbsToFooting)) {
+        if (isActive() && origin != null && (!part || tidies && takesFootingDown && climbsToFooting)) { // alone also those of a way that was on already when he began to take them down
             footing.put(pos, ctx.world().getBlockState(pos).getBlock());
             if (pos.y == ctx.playerFeet().y - 3) {
                 stepsDown.add(pos);
