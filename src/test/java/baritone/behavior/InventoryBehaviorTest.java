@@ -137,6 +137,29 @@ public class InventoryBehaviorTest {
     }
 
     /**
+     * Otherwise it climbs on what the walls are made of, as long as that is on the hotbar
+     */
+    @Test
+    public void bringsTheDirtOutOfTheBagWhileItBuilds() {
+        TestPlayer player = TestBaritone.allocate(TestPlayer.class);
+        TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        player.getInventory().setItem(3, new ItemStack(Items.COBBLESTONE, 64));
+        player.getInventory().setItem(20, new ItemStack(Items.DIRT, 64));
+        Baritone baritone = TestBaritone.with(TestBaritone.context((proxy, method, args) -> {
+            if (method.getName().equals("player")) {
+                return player;
+            }
+            throw new UnsupportedOperationException(method.getName());
+        }));
+        InventoryBehavior behavior = new InventoryBehavior(baritone);
+        assertEquals(3, behavior.firstValidThrowaway());
+        baritone.getBuilderProcess().build("wanted", new FillSchematic(1, 1, 1, Blocks.COBBLESTONE.defaultBlockState()), new Vec3i(0, 64, 0));
+        assertEquals(20, behavior.firstValidThrowaway());
+        player.getInventory().setItem(20, ItemStack.EMPTY);
+        assertEquals(3, behavior.firstValidThrowaway());
+    }
+
+    /**
      * It falls away before we're there
      */
     @Test
