@@ -192,6 +192,8 @@ const THE_WAY_THERE: usize = 5;
 const ENOUGH_STEPS: usize = 6;
 /// With so many left while others have nothing to do they are shared out again. So long after the last time, and so often.
 const SHARE_AGAIN: u32 = 15;
+/// Further than anybody has to go in a castle, for one that couldn't climb up there.
+const NO_DIRT: f64 = 60.;
 const SHARE_AFTER: i64 = 800;
 const SHARES: u32 = 30;
 /// A storey to clear up is at least this high.
@@ -614,7 +616,10 @@ impl Build {
         let mut left = near.to_vec();
         let mut all: Vec<(String, Area, Vec<Pos>)> = vec![];
         let mut shares: Vec<(Area, Vec<Pos>)> = self.shares(near.len(), self.site.area, &piles).into_iter().map(|a| (a, self.steps.iter().filter(|s| a.has(inside(s))).copied().collect())).collect();
-        let way = |b: &String, steps: &[Pos]| { let at = desk.bots[b].at(); steps.iter().map(|s| s.far(at) + 2. * f64::from((s.y - at.y).max(0))).fold(f64::MAX, f64::min) };
+        let way = |b: &String, steps: &[Pos]| {
+            let at = desk.bots[b].at();
+            steps.iter().map(|s| s.far(at) + 2. * f64::from((s.y - at.y).max(0))).fold(f64::MAX, f64::min) + if Self::gets_up(&desk.bots[b], steps) { 0. } else { NO_DIRT }
+        };
         while !shares.is_empty() && !left.is_empty() {
             // The one that has the furthest to go for it chooses last.
             let (i, k) = (0..shares.len()).flat_map(|i| (0..left.len()).map(move |k| (i, k))).min_by(|a, b| way(&left[a.1], &shares[a.0].1).total_cmp(&way(&left[b.1], &shares[b.0].1))).expect("neither is empty");
@@ -623,6 +628,12 @@ impl Build {
         }
         all.sort_by_key(|a| (a.1.min.y, a.1.min.x, a.1.min.z));
         all
+    }
+    /// Whether it has enough to climb up to the nearest of them. The last steps of a castle were for the one that had no dirt at all. It dug its way up to
+    /// them through the walls, closed those again and dug anew, for seven minutes, and the other three stood there with a hundred dirt.
+    fn gets_up(b: &Bot, steps: &[Pos]) -> bool {
+        let up = steps.iter().map(|s| s.y - b.at().y - 1).min().unwrap_or(0).clamp(0, SCAFFOLD_LEAST as i32);
+        have(b.bag(), SCAFFOLD) >= up as u32
     }
     fn taking(&self, who: &str, off: Vec<Area>, steps: Vec<Pos>) -> Part {
         Part { area: self.site.area, need: Some(Goods::new()), extra: steps.len() as u32, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, ways: 0, last: u32::MAX, asked: None, only: Some(who.into()), lying: 0, saw: None, zone: Some((off, steps)), no: vec![], promised: None }
@@ -634,7 +645,8 @@ impl Build {
         let extra = self.parts.iter().map(|p| p.extra).max().unwrap_or(0);
         let able: Vec<String> = self.parts.iter().filter_map(|p| p.only.clone()).filter(|b| self.near(desk, b)).collect();
         if able.iter().all(|b| self.failed.contains(b)) { self.failed.clear(); }
-        let who = able.into_iter().filter(|b| !self.failed.contains(b)).max_by_key(|b| desk.bots[b].at().y);
+        let steps: Vec<Pos> = self.steps.iter().copied().collect();
+        let who = able.into_iter().filter(|b| !self.failed.contains(b)).max_by_key(|b| (Self::gets_up(&desk.bots[b], &steps), desk.bots[b].at().y));
         // One that doesn't say where they are takes its own away itself. What lies around counts as extra too, and everybody counts
         // all the dirt inside. At a hall one had died and left fifty things lying there, so the others took turns with their own steps.
         let (Some(who), true) = (who, self.steps.len() >= 2 * ENOUGH_STEPS || !self.steps.is_empty() && self.steps.len() as u32 >= extra / 2) else { return };
@@ -679,10 +691,12 @@ impl Build {
         // Everybody counts all of them. At a castle four times nine was enough to share the last nine out again every forty seconds, and each
         // time another one began to build its way up to them.
         let left = open.iter().map(|p| p.extra).max().unwrap_or(0);
-        if idle == 0 || left < SHARE_AGAIN { return; }
+        let dirt = |b: &String| desk.bots.get(b).map_or(0, |b| have(b.bag(), SCAFFOLD));
+        let bare = desk.now - self.shared_at > 2 * SHARE_AFTER && open.len() == 1 && open[0].by.as_ref().is_some_and(|o| dirt(&o.0) == 0 && all.iter().any(|b| *b != o.0 && dirt(b) >= SCAFFOLD_LEAST));
+        if idle == 0 || left < SHARE_AGAIN && !bare { return; }
         // The last one at a castle hung in the tip of a tower. Whoever went up there put twenty steps under itself on the way, and was told to take
         // those down again before it had got there, for a quarter of an hour.
-        if left >= self.shared_with && desk.now - self.shared_at < 4 * SHARE_AFTER { return; }
+        if !bare && left >= self.shared_with && desk.now - self.shared_at < 4 * SHARE_AFTER { return; }
         self.shared_with = left;
         self.climbed.extend(all);
         self.climbed.extend(self.parts.iter().filter_map(|p| p.only.clone()));
@@ -1481,6 +1495,41 @@ mod tests {
         b.plan(desk, &ids);
         assert!(!b.gathers && b.parts.len() > 1, "{}", b.parts.len());
         assert_eq!(b.parts.iter().map(|p| p.zone.as_ref().unwrap().1.len()).sum::<usize>(), rest.len(), "every one of them");
+    }
+    #[test]
+    fn the_last_steps_high_up_are_for_one_with_dirt() {
+        let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
+        y.warm_up();
+        let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
+        let low = s.want.keys().map(|p| p.y).min().expect("a hall");
+        let high: BTreeSet<Pos> = s.area.all().filter(|p| p.y == s.area.max.y && p.y > low + 2).take(3).collect();
+        assert_eq!(high.len(), 3);
+        for rich in 0..ids.len() {
+            let (m, nobody) = (&mut y.boss, BTreeSet::new());
+            for (k, id) in ids.iter().enumerate() {
+                let st = m.bots.get_mut(id).unwrap().state.as_mut().unwrap();
+                st.bag.remove(SCAFFOLD);
+                if k == rich { st.bag.insert(SCAFFOLD.into(), 20); }
+            }
+            let desk = &mut Desk { called: &nobody, now: 1000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
+            let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
+            b.climbed = ids.iter().cloned().collect();
+            assert!(b.sweep(desk));
+            b.swept = true;
+            for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 3, None); }
+            (b.gathers, b.steps) = (true, high.clone());
+            b.plan(desk, &ids);
+            assert_eq!(b.parts.iter().filter_map(|p| p.only.as_ref()).collect::<Vec<_>>(), [&ids[rich]]);
+            // One that has used up all of its own on the way is asked no longer.
+            let poor = ids[(rich + 1) % ids.len()].clone();
+            (b.parts[0].only, b.parts[0].by) = (Some(poor.clone()), Some((poor, 1)));
+            desk.now += 2 * SHARE_AFTER;
+            b.shares_again(desk, &Goods::new());
+            assert!(!b.gathers, "it may just be on its way");
+            desk.now += 1;
+            b.shares_again(desk, &Goods::new());
+            assert!(b.gathers, "one of the others has enough");
+        }
     }
     /// One stood on top of a pile in the stairwell of a keep while another took it out from below, and both were stuck.
     #[test]
