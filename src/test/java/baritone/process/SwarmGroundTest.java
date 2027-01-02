@@ -785,6 +785,32 @@ public class SwarmGroundTest {
     }
 
     /**
+     * The lawn around the house counted as steps, since grass may have grown on those. Whoever stood on it was sent away, and the one on the step stayed
+     */
+    @Test
+    public void seesNobodyOnTheGroundBesideTheBuild() {
+        final BlockState[][][] tile = new BlockState[][][]{{{Blocks.OAK_PLANKS.defaultBlockState()}}};
+        this.yard.file("tile.schem", tile);
+        for (int x = 2; x < 8; x++) {
+            for (int z = 2; z < 8; z++) {
+                this.yard.put(x, 64, z, Blocks.GRASS_BLOCK);
+            }
+        }
+        this.yard.put(5, 64, 5, Blocks.OAK_PLANKS);
+        this.yard.put(7, 65, 5, Blocks.DIRT);
+        this.yard.stand(5, 65, 5);
+        this.yard.someoneAt("Alpha", 4.5, 65, 4.5);
+        final SwarmTask task = SwarmTask.build("a", "tile.schem", new int[]{5, 64, 5}, new SwarmBox(3, 64, 3, 7, 68, 7), null, List.of(), false, List.of(new int[]{7, 65, 5}));
+        this.start(task);
+        TestBaritone.set(BuilderProcess.class, this.builder, "ticksWithoutPath", 100);
+        this.ground.tick();
+        assertNull(this.ground.look(task).inTheWay);
+        this.yard.someoneAt("Bravo", 7.5, 66, 5.5);
+        this.ground.tick();
+        assertEquals("Bravo", this.ground.look(task).inTheWay);
+    }
+
+    /**
      * One couldn't get on from its last step, and the next one came up to the same place
      */
     @Test
