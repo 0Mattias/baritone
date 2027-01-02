@@ -1,22 +1,21 @@
-# hundred and twelfth run: group 42 once more, and nobody digs with what is left over
-Q-food*2 | crews | i66 | --kinds keep --limit 1500 --small --food --ms 100
-Q-foodcastle*1 | crews | i66 | --kinds castle --limit 2400 --small --food --ms 100
-Q-foodstock*6 | crews | i66 | --kinds keep --limit 1500 --small --food --stock --ms 100
-Q-foodhill*3 | crews | i66 | --kinds keep --limit 1500 --small --food --hill --ms 100
-Q-foodround*3 | crews | i66 | --kinds round --limit 1000 --small --food
-Q-foodhall*2 | crews | i66 | --kinds hall --limit 1800 --small --food --ms 100
-Q-keep*2 | crews | i66 | --kinds keep --limit 1000 --small --ms 100
-Q-castle*2 | crews | i66 | --kinds castle --limit 2400 --small --ms 100
-Q-1.21.4 | versions | i66 | start 1 3 10
-Q-1.21.5 | versions | i66.1.21.5 | start 1 3 10
-Q-1.21.8 | versions | i66.1.21.8 | start 1 3 10
-Q-1.21.10 | versions | i66.1.21.10 | start 1 3 10
-Q-1.21.11 | versions | i66.1.21.11 | start 1 3 10
-Q-26.1 | versions | i66.26.1 | start 1 3 10
-Q-26.2 | versions | i66.26.2 | start 1 3 10
-Q-random*2 | known_P | i66 | random --n 66 --first 2{i}00
-Q-houses | together | i66 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-Q-corner | corner | i66 | --n 10
-Q-stockcastle*4 | crews | i66 | --kinds castle --limit 2400 --small --food --stock --ms 100
-Q-stock*2 | crews | i66 | --kinds keep --limit 1500 --small --stock --ms 100
-Q-house*2 | known_G4 | i66 | --kinds house --crews 4 --n 10 --first 3{i} --minutes 45 --limit 300
+# hundred and thirteenth run: groups 39 to 41 with the second look, the last pass before they go in
+R-hall*4 | crews | i66 | --kinds hall --limit 1800 --small
+R-keep*3 | crews | i66 | --kinds keep --limit 1000 --small --ms 100
+R-castle*3 | crews | i66 | --kinds castle --limit 2400 --small --ms 100
+R-1.21.4 | versions | i66 | start 1 3 10
+R-1.21.5 | versions | i66.1.21.5 | start 1 3 10
+R-1.21.8 | versions | i66.1.21.8 | start 1 3 10
+R-1.21.10 | versions | i66.1.21.10 | start 1 3 10
+R-1.21.11 | versions | i66.1.21.11 | start 1 3 10
+R-26.1 | versions | i66.26.1 | start 1 3 10
+R-26.2 | versions | i66.26.2 | start 1 3 10
+R-random*2 | known_P | i66 | random --n 66 --first 2{i}00
+R-keep4s | known_S7 | i66 | keep4s
+R-hall0 | known_B5 | i66 | hall0,keep4
+R-houses | together | i66 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+R-holes | known_E | i66 | holes,rooms,shell,box
+R-corner | corner | i66 | --n 10
+R-log4 | known_D7 | i66 | crew --only log9wall --modes whole --crew 4 --n 6
+R-house*2 | known_G4 | i66 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300
+R-round*1 | crews | i66 | --kinds round --limit 1000 --small
+R-stock*1 | crews | i66 | --kinds keep --limit 1500 --small --stock --ms 100
