@@ -907,7 +907,11 @@ public class BuilderTickTest {
         CalculationContext way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
         double pane = way.breakCostMultiplierAt(10, 64, 10, Blocks.GLASS.defaultBlockState());
         double wall = way.breakCostMultiplierAt(11, 64, 10, stone);
-        assertTrue(pane + " and " + wall, pane >= 2 * wall && wall > 1);
+        assertTrue(pane + " and " + wall, pane >= 10 * wall && wall > 1);
+        player.getInventory().setItem(1, new ItemStack(Items.GLASS, 9));
+        way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        pane = way.breakCostMultiplierAt(10, 64, 10, Blocks.GLASS.defaultBlockState());
+        assertTrue("there are more " + pane, pane < 3 * wall && pane >= 2 * wall);
     }
 
     /**
