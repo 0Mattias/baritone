@@ -357,13 +357,11 @@ impl Build {
             if let Some((other, _)) = &p.by && let Some(h) = self.hands.remove(other) { desk.stores.forget(h.task); }
         }
         let Some(i) = pick else {
-            // Nothing for it here. What it still has of the material goes back, in case somebody else can use it.
-            // But only then: for the last hundred blocks of a keep they went down to the chest with all that they had after each small part, and up again.
-            let wanted = (0..self.parts.len()).filter(|i| !self.settled(*i, &got)).any(|i| {
-                let p = &self.parts[i];
-                let theirs = p.by.as_ref().and_then(|o| desk.bots.get(&o.0)).map(|b| b.bag().clone()).unwrap_or_default();
-                p.need.as_ref().is_some_and(|n| n.iter().any(|(k, n)| have(&bag, k) > 0 && *n > have(&free, k) + have(&theirs, k)))
-            });
+            // Nothing for it here. What it still has of the material goes back when somebody else has to do what that is for. But only then: for the last
+            // hundred blocks of a keep they went down to the chest with all that they had after each small part, and up again. Of a part that lacks
+            // something whoever has it does the rest as soon as it's free.
+            let wanted = self.parts.iter().enumerate().any(|(i, p)| (p.only.as_ref().is_some_and(|b| b != id) || !self.is_for(i, id) || p.no.iter().any(|b| b == id))
+                && p.need.as_ref().is_some_and(|n| n.iter().any(|(k, n)| have(&bag, k) > 0 && *n > have(&free, k) + p.by.as_ref().and_then(|o| desk.bots.get(&o.0)).map_or(0, |b| have(b.bag(), k)))));
             if wanted && self.ours(&bag) && let Some(c) = desk.stores.put(here) { return Some(Hand { task: desk.task(), act: Act::Put { chest: c, keep: Goods::from([(super::fish::ROD.into(), MINE)]) }, part: None, chest: true }); }
             // Has somebody filled the chest? Only a look: what it took along would be counted twice for a moment.
             if self.waiting && let Some((c, t)) = desk.stores.stalest() && desk.now - t > LOOK_IN { let task = desk.task(); desk.stores.book(c, task, Goods::new()); return Some(Hand { task, act: Act::Take { chest: c, goods: Goods::new() }, part: None, chest: true }); }
@@ -1110,12 +1108,12 @@ mod tests {
     }
     /// What lies around is for whoever is free, each in a place of its own. What somebody has climbed on stays with that one.
     #[test]
-    fn puts_back_only_what_somebody_else_lacks() {
+    fn puts_back_only_what_somebody_else_has_to_do() {
         let (mut y, s) = crate::yard::plays::site(|o| designs::hall(o), 2, 11, crate::yard::Wire::default());
         y.warm_up();
         let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
         let stone = s.want.values().next().unwrap().clone();
-        for (lacks, puts) in [(0, false), (1, true)] {
+        for (lacks, able, puts) in [(0, true, false), (1, true, false), (0, false, false), (1, false, true)] {
             let m = &mut y.boss;
             for (i, n) in [(0, 30), (1, 10)] { m.bots.get_mut(&ids[i]).unwrap().state.as_mut().unwrap().bag = Goods::from([(stone.clone(), n)]); }
             let nobody = BTreeSet::new();
@@ -1124,8 +1122,9 @@ mod tests {
             for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 0, None); }
             let there = have(&desk.stores.all_free(), &stone);
             (b.parts[0].need, b.parts[0].by) = (Some(Goods::from([(stone.clone(), 10 + there + lacks)])), Some((ids[1].clone(), 1)));
+            if !able { b.parts[0].no.push(ids[0].clone()); }
             let hand = b.choose(desk, &ids[0], 2);
-            assert_eq!(hand.is_some_and(|h| matches!(h.act, Act::Put { .. })), puts, "the other one lacks {lacks}");
+            assert_eq!(hand.is_some_and(|h| matches!(h.act, Act::Put { .. })), puts, "the other one lacks {lacks}, and it could do it itself: {able}");
         }
     }
     #[test]
