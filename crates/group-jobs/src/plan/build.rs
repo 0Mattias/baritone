@@ -203,7 +203,9 @@ impl Build {
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
-    fn settled(&self, i: usize, got: &Goods) -> bool { let p = &self.parts[i]; p.done() || p.tries >= TRIES || p.need.as_ref().is_some_and(|n| p.extra == 0 && both(n, got).is_empty()) }
+    /// For what nobody has nobody needs to go there. What lies there may be what they climbed on, and that the next round takes. A keep lacked one
+    /// cobblestone, they stood on twenty of those, and tried three times to do without before they took them away.
+    fn settled(&self, i: usize, got: &Goods) -> bool { let p = &self.parts[i]; p.done() || p.tries >= TRIES || p.need.as_ref().is_some_and(|n| (p.extra == 0 || self.round == 0 && !self.swept && !n.is_empty()) && both(n, got).is_empty()) }
     /// Whether others can go on with what comes on top of it: all of it is there, and at most somebody still takes away what it
     /// has climbed on.
     fn stands(&self, i: usize, got: &Goods) -> bool { self.settled(i, got) || self.round == 0 && self.parts[i].need.as_ref().is_some_and(|n| both(n, got).is_empty()) }
@@ -1126,6 +1128,16 @@ mod tests {
             let hand = b.choose(desk, &ids[0], 2);
             assert_eq!(hand.is_some_and(|h| matches!(h.act, Act::Put { .. })), puts, "the other one lacks {lacks}, and it could do it itself: {able}");
         }
+    }
+    #[test]
+    fn what_nobody_has_waits_for_the_next_round() {
+        let (_, s) = crate::yard::plays::site(|o| designs::hall(o), 2, 11, crate::yard::Wire::default());
+        let stone = s.want.values().next().unwrap().clone();
+        let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 2));
+        (b.parts[0].need, b.parts[0].extra) = (Some(Goods::from([(stone.clone(), 1)])), 20);
+        assert!(b.settled(0, &Goods::new()) && !b.settled(0, &Goods::from([(stone.clone(), 1)])), "before they take away what they climbed on");
+        b.round = 1;
+        assert!(!b.settled(0, &Goods::new()), "what is too much has to go then");
     }
     #[test]
     fn what_only_lies_around_they_all_pick_up_together() {
