@@ -2506,6 +2506,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 mayBreakKept = true;
                 digsToSteps = true;
                 goesStraight = true;
+            } else if (tidies && !digsToSteps && baritone.getPathingBehavior().calcGotNowhere()) {
+                // it had taken the one that it came over, and hung on the outside of a tower. so it tried them all in turn from there, and went all
+                // the way down for the first that it found a way to. beside the ten up there, which it then had to climb up for again
+                logDebug("It can't get away from here without a new step");
+                digsToSteps = true;
             } else {
                 noWayDown.addAll(nowDown); // then the others first
             }

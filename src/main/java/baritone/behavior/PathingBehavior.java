@@ -105,6 +105,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private boolean failedInTick; // and not between two
     private boolean failedAtAStep; // there is a way, but something on it doesn't let us through
     private boolean calcFailedAtAStep;
+    private boolean gotNowhere; // like failedGoal, for the next tick
+    private boolean calcGotNowhere;
 
     // normally every chunk around the player is there. when one isn't, the server is slow, and a search that failed
     // because of that is tried again for half a minute before the process hears of it
@@ -271,6 +273,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             failedFor = null;
             calcFailedAtAStep = failedAtAStep;
             failedAtAStep = false;
+            calcGotNowhere = gotNowhere;
+            gotNowhere = false;
         }
         // that there's no way to one goal says nothing about another one that was given since, or about elytra flight,
         // which has no goal here. nor does it concern a process that has taken over since
@@ -1064,6 +1068,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         return calcFailedLastTick && calcFailedAtAStep;
     }
 
+    /**
+     * Whether it didn't find a single step from there
+     */
+    public boolean calcGotNowhere() {
+        return calcFailedLastTick && calcGotNowhere;
+    }
+
     public void softCancelIfSafe() {
         synchronized (pathPlanLock) {
             getInProgress().ifPresent(AbstractNodeCostSearch::cancel); // only cancel ours
@@ -1275,6 +1286,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                                 }
                                 // don't dispatch CALC_FAILED on cancellation
                                 queuePathEvent(PathEvent.CALC_FAILED);
+                                gotNowhere = pathfinder.gotNowhere();
                                 failedGoal = goal;
                                 failedFor = askedBy;
                             }
