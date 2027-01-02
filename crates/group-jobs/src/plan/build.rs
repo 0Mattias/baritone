@@ -138,6 +138,8 @@ pub struct Build {
     /// Whether all of a big build has been looked at for gaps before they take away what they climbed on. On their way somebody had opened walls that were
     /// done, and that came to light only after they had cleared up. So they climbed up to those eight again, and cleared up once more.
     fills: bool,
+    /// Whether they began with that while the last of it was still being built, so that it has to be done once more.
+    early: bool,
     /// Each knows only its own steps, and alone those are no stairs. So all of them are asked, and the one that is highest takes
     /// away everybody's, down from room to room. The others stay where they are: there are no stairs down from a roof, and looking for
     /// a way they dug through it.
@@ -182,6 +184,8 @@ const LONGEST_BACK: i64 = 800;
 const BACK_AGAIN: i64 = 2000;
 /// So long it stays where it is when there's nothing to do for a moment. Then it picks up what lies about: after five minutes that is gone.
 const IDLE: i64 = 200;
+/// Of so many blocks there is no more than one left to build.
+const NEARLY: usize = 12;
 const GROUND_FLOOR: i32 = 2;
 /// What else will do, where there is more of it than the building still needs. Baritone climbs with these too.
 const INSTEAD: [&str; 3] = ["cobblestone", "stone", "netherrack"];
@@ -224,7 +228,7 @@ const NO_ANSWER: u32 = 6;
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
         let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, ways: 0, last: u32::MAX, asked: None, only: None, lying: 0, saw: None, zone: None, no: vec![], promised: None }] } else { split(&site, &cut) };
-        Build { fills: false, site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, sharers: vec![], failed: BTreeSet::new(), shared_at: 0, shared: 0, shared_with: u32::MAX, back: BTreeMap::new(), idle: BTreeMap::new(), brought: false, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
+        Build { fills: false, early: false, site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, sharers: vec![], failed: BTreeSet::new(), shared_at: 0, shared: 0, shared_with: u32::MAX, back: BTreeMap::new(), idle: BTreeMap::new(), brought: false, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -522,6 +526,31 @@ impl Build {
         out.extend(own);
         self.parts = out;
     }
+    /// At the end of a castle there is only the tip of a tower to build, and one at a time can do that. The other three stood there for three minutes
+    /// while there were thirty gaps to fill further down. So whoever has nothing to do begins with those, but not where the others still build.
+    fn fills_early(&mut self, desk: &mut Desk, got: &Goods) {
+        if self.fills || self.round > 0 || self.cut.all || self.swept || !self.big() || self.climbed.len() < 2 { return; }
+        let left = total(&self.need_all()) as usize;
+        if left == 0 || left * NEARLY > self.site.want.len() || self.parts.iter().any(|p| p.need.is_none()) || !self.open(desk.now, got).is_empty() { return; }
+        let idle = self.crew.iter().filter(|b| !self.hands.contains_key(*b) && self.idle.get(*b).is_some_and(|t| desk.now - t > IDLE)).count();
+        if idle < 2 { return; }
+        let keeps: Vec<usize> = (0..self.parts.len()).filter(|i| self.parts[*i].by.is_some() || !self.stands(*i, got)).collect();
+        let now = |i: &usize| keeps.iter().position(|k| k == i);
+        let mut parts: Vec<Part> = keeps.iter().map(|i| {
+            let mut p = self.parts[*i].clone();
+            p.under = p.under.iter().filter_map(now).collect();
+            p.hold = p.hold.iter().map(|h| h.iter().map(now).collect::<Option<Vec<usize>>>().unwrap_or_default()).collect();
+            p
+        }).collect();
+        for h in self.hands.values_mut() { h.part = h.part.and_then(|i| now(&i)); }
+        let built: Vec<Area> = parts.iter().map(|p| p.area).collect();
+        parts.extend(tiles(&self.site, false).into_iter().filter_map(|mut t| {
+            for a in built.iter().filter(|a| a.min.x <= t.area.max.x && a.max.x >= t.area.min.x && a.min.z <= t.area.max.z && a.max.z >= t.area.min.z) { t.area.max.y = t.area.max.y.min(a.min.y - 1); }
+            (t.area.max.y >= t.area.min.y).then_some(t)
+        }));
+        self.parts = parts;
+        (self.fills, self.early) = (true, true);
+    }
     /// What is left is for whoever looked at it, and that was always the same one: the nearest. When it has found no way there before, all of them
     /// say where their steps are, and somebody else takes them.
     fn passes_on(&mut self, desk: &Desk) -> bool {
@@ -782,7 +811,7 @@ impl Job for Build {
         if self.round > 0 && !looking && !self.joined { self.let_go(desk); self.join(); looking = self.passes_on(desk); }
         if self.gathers && !looking { self.gather(desk); }
         let got = self.got(desk);
-        if !looking { self.shares_again(desk, &got); }
+        if !looking { self.shares_again(desk, &got); self.fills_early(desk, &got); }
         let looking = looking || self.gathers;
         // What is just being carried counts twice or not at all for a moment, so it has to stay that way.
         if looking || total(&self.missing(&got)) >= total(&self.short) { self.better = None; }
@@ -833,7 +862,7 @@ impl Job for Build {
             let short = self.missing(&got);
             if self.better.is_none() { self.short = short.clone(); }
             // Whoever looks first sees only its own steps, and the others' would come to light one round after the other.
-            let gaps = self.big() && self.round == 0 && !self.cut.all && !self.swept && self.climbed.len() > 1 && !std::mem::replace(&mut self.fills, true);
+            let gaps = self.big() && self.round == 0 && !self.cut.all && !self.swept && self.climbed.len() > 1 && (!std::mem::replace(&mut self.fills, true) || std::mem::take(&mut self.early));
             let first = !gaps && self.round == 0 && !self.cut.all && !std::mem::replace(&mut self.swept, true) && self.climbed.len() > 1;
             let stage = if gaps {
                 self.parts = tiles(&self.site, false);
@@ -1337,6 +1366,47 @@ mod tests {
             assert_eq!(back.len(), if dirt > 0 { 0 } else { 1 }, "one of them, and not again right away");
             for h in back { let Act::Build { off, leave, .. } = &h.act else { unreachable!() }; assert!(!leave && off.len() == b.parts.len() - done); }
         }
+    }
+    #[test]
+    fn whoever_has_nothing_to_do_fills_gaps_while_the_last_of_it_is_built() {
+        let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
+        y.warm_up();
+        let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
+        let (m, nobody) = (&mut y.boss, BTreeSet::new());
+        let desk = &mut Desk { called: &nobody, now: 5000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
+        let (high, block) = s.want.iter().max_by_key(|(p, _)| p.y).map(|(p, w)| (*p, w.clone())).expect("a hall");
+        let begin = || {
+            let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
+            b.climbed = ids.iter().cloned().collect();
+            b.crew = b.climbed.clone();
+            let i = b.parts.iter().position(|p| p.area.has(high)).expect("somebody's");
+            for p in &mut b.parts { p.need = Some(Goods::new()); }
+            (b.parts[i].need, b.parts[i].by) = (Some(Goods::from([(block.clone(), 1)])), Some((ids[0].clone(), 7)));
+            b.hands.insert(ids[0].clone(), Hand { task: 7, act: Act::Build { site: s.clone(), area: b.parts[i].area, off: vec![], leave: true, steps: vec![] }, part: Some(i), chest: false });
+            b.idle = ids[1..].iter().map(|b| (b.clone(), 5000 - IDLE - 1)).collect();
+            let at = b.parts[i].area;
+            (b, at)
+        };
+        let all = Goods::from([(block.clone(), 9)]);
+        let (mut b, at) = begin();
+        b.fills_early(desk, &all);
+        assert!(b.fills && b.early);
+        assert_eq!(b.hands[&ids[0]].part, Some(0));
+        assert!(b.parts[0].area == at && b.parts[0].by.is_some() && b.parts[0].under.is_empty());
+        assert!(b.parts.len() > 1 && b.parts[1..].iter().all(|p| p.need.is_none() && !p.area.meets(&at)), "nobody looks where it builds");
+        let (mut b, _) = begin();
+        b.idle = ids[1..].iter().map(|b| (b.clone(), 5000 - IDLE)).collect();
+        b.fills_early(desk, &all);
+        assert!(!b.fills, "a moment without work is no reason");
+        let (mut b, _) = begin();
+        for p in &mut b.parts { if p.by.is_none() { p.need = Some(Goods::from([(block.clone(), 1)])); } }
+        b.fills_early(desk, &all);
+        assert!(!b.fills, "there is something to build");
+        let (mut b, _) = begin();
+        let i = b.parts.iter().position(|p| p.by.is_some()).expect("its own");
+        b.parts[i].need = Some(Goods::from([(block.clone(), s.want.len() as u32 / NEARLY as u32 + 1)]));
+        b.fills_early(desk, &all);
+        assert!(!b.fills, "most of it isn't there yet");
     }
     #[test]
     fn for_the_last_gap_high_up_whoever_has_dirt_goes() {
