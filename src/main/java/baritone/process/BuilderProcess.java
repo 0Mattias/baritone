@@ -176,6 +176,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int ENOUGH_SHORT_WAYS = 3; // to take it that there's none further round either
     private static final int A_ROW = 4;
     private static final double OPENS_AGAIN = 4; // the last steps lie all over a keep, and on their way from one to the next they went down through floor after floor. somebody had to come back to each of those holes
+    private static final double ALONG_THE_WALL = 4; // each step out there is one more to take away, by somebody who gets to it
     private static final double HARD_TO_PUT_BACK = 2.5; // and four of them went out through the logs in the corner of a keep, and then nobody found a spot to put those back upright from. still less than the ground, see SwarmLimits.SPARED
     private static final int IN_VAIN_TICKS = 400;
     private static final int MAX_AT_ONCE = 8;
@@ -4176,7 +4177,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         // to a step that hangs high up on the outside of a tower there is no other way than right below it. and never along the wall, they took one
         // another's bridges for steps, and went on from those, all around a keep
         boolean keepsOff = mayClimbBeside != null && mayClimbBeside.keepsOffTheWalls;
-        boolean onlyRightBelow = keepsOff || plan != null && mayDrop && !mayBreakKept;
+        // but dear and not barred for whoever clears up: where the way on was one block along the wall, it went back in through the roof instead, and out again
+        boolean rightBelow = keepsOff || plan != null && mayDrop && !mayBreakKept;
         int aside = keepsOff ? 0 : 1; // there may be a walk or a lower roof below it
         // on foot to one of the last steps it looked at all the land that there was, and then took the way for one that goes on beyond that
         AABB around = waysAround();
@@ -4184,13 +4186,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return new CalculationContext(baritone, true) {
             @Override
             public double costOfPlacingAt(int x, int y, int z, BlockState current) {
-                if (mayClimbBeside == null || onlyRightBelow && plan.isHighOutside(x, y, z) && hangOutThere.stream().noneMatch(pos -> y < pos.y && Math.abs(pos.x - x) + Math.abs(pos.z - z) <= aside)) { // it bridged all around below the eaves
+                boolean isAlongTheWall = rightBelow && plan.isHighOutside(x, y, z) && hangOutThere.stream().noneMatch(pos -> y < pos.y && Math.abs(pos.x - x) + Math.abs(pos.z - z) <= aside);
+                if (mayClimbBeside == null || isAlongTheWall && keepsOff) { // it bridged all around below the eaves
                     return COST_INF;
                 }
                 BlockState desired = mayClimbBeside.getSchematic(x, y, z, current);
                 // one of several went up a tower on the far side of a castle for a step that hung in its yard, and came down again
                 boolean mayPlace = desired == null || desired.getBlock() instanceof AirBlock && (part || above != null && above.isOpenAbove(x, y, z));
-                return mayPlace ? super.costOfPlacingAt(x, y, z, current) : COST_INF;
+                return mayPlace ? super.costOfPlacingAt(x, y, z, current) * (isAlongTheWall ? ALONG_THE_WALL : 1) : COST_INF;
             }
 
             @Override
