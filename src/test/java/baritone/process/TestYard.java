@@ -969,6 +969,13 @@ final class TestYard implements AutoCloseable {
         players.add(other);
     }
 
+    void someoneInTheWayAt(String name, double x, double y, double z) {
+        someoneAt(name, x, y, z);
+        Entity other = players.get(players.size() - 1);
+        other.blocksBuilding = true;
+        drops.add(other);
+    }
+
     /**
      * The same, and among everything that moves here
      */
