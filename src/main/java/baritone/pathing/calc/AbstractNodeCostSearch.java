@@ -295,6 +295,13 @@ public abstract class AbstractNodeCostSearch implements IPathFinder, Helper {
         return failedNextToMissingChunk;
     }
 
+    /**
+     * @return Whether it got nowhere at all, not even one block beside where it began
+     */
+    public boolean gotNowhere() {
+        return numNodesCreated <= 1;
+    }
+
     @Override
     public final boolean isFinished() {
         return isFinished;

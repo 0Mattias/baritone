@@ -374,6 +374,20 @@ public class CalculationContext {
                 || swarmLimits != null && swarmLimits.isOff(x, y, z);
     }
 
+    /**
+     * Whether it goes about a job that it shares with others, within limits
+     */
+    public boolean isOneOfSeveral() {
+        return swarmLimits != null;
+    }
+
+    /**
+     * Whether a way to its work, which is near, never goes that far off
+     */
+    public boolean isTooFarOff(int x, int y, int z) {
+        return false;
+    }
+
     public final boolean mayPlaceAt(int x, int y, int z) {
         return (refused == null || !refused.contains(x, y, z)) && (swarmLimits == null || swarmLimits.mayPlace(x, y, z));
     }
