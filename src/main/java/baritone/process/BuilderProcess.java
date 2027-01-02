@@ -4481,7 +4481,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (pos.equals(feet) || pos.equals(feet.above()) || pos.equals(feet.below()) || pos.y < feet.y && underFoot.intersects(new AABB(pos))) { // a hair over the edge, and our feet are beside it
                     continue; // it would shut on us, or open below us
                 }
-                if (isSomebodyAt(pos) && (ticksAtTheDoor++ < MAX_TICKS_AT_THE_DOOR || isSomebodyIn(pos))) {
+                if (isSomebodyAt(pos) && (!(ctx.world().getBlockState(pos).getBlock() instanceof DoorBlock) || ticksAtTheDoor++ < MAX_TICKS_AT_THE_DOOR || isSomebodyIn(pos))) { // a trapdoor may be what they stand on
                     return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL); // they go on in a moment, and we don't wait for ever
                 }
                 if (!canTurnToClick(pos)) {
