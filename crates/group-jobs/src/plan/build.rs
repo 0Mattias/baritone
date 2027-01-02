@@ -430,6 +430,20 @@ impl Build {
         out.extend(own);
         self.parts = out;
     }
+    /// What is left is for whoever looked at it, and that was always the same one: the nearest. When it has found no way there before, all of them
+    /// say where their steps are, and somebody else takes them.
+    fn passes_on(&mut self, desk: &Desk) -> bool {
+        let left: Vec<&Part> = self.parts.iter().filter(|p| !p.done()).collect();
+        if self.site.want.len() <= LARGE || left.is_empty() || !left.iter().all(|p| p.only.is_some()) || !left.iter().any(|p| p.only.as_ref().is_some_and(|b| self.failed.contains(b))) { return false; }
+        let all: BTreeSet<String> = self.sharers.iter().chain(&self.helped).filter(|b| self.near(desk, b)).cloned().collect();
+        if all.iter().all(|b| self.failed.contains(b)) { self.failed.clear(); return false; }
+        self.climbed.extend(all);
+        self.climbed.extend(self.parts.iter().filter_map(|p| p.only.clone()));
+        self.sweep(desk);
+        (self.gathers, self.steps) = (true, BTreeSet::new());
+        for p in &mut self.parts { p.tries = TRIES - 1; }
+        true
+    }
     /// Everybody who has climbed takes away what is left of that, all of them at once. Nobody else sees which dirt beside it was
     /// put there to climb on. Says whether there is somebody to ask.
     fn sweep(&mut self, desk: &Desk) -> bool {
@@ -652,7 +666,8 @@ impl Job for Build {
         for p in &mut self.parts { p.promised.take_if(|t| desk.now - t.1 > PROMISED); }
         self.passed |= self.passes(desk);
         let looking = self.look(desk);
-        if self.round > 0 && !looking && !self.joined { self.let_go(desk); self.join(); }
+        let mut looking = looking;
+        if self.round > 0 && !looking && !self.joined { self.let_go(desk); self.join(); looking = self.passes_on(desk); }
         if self.gathers && !looking { self.gather(desk); }
         let got = self.got(desk);
         if !looking { self.shares_again(desk, &got); }
@@ -1048,6 +1063,28 @@ mod tests {
         }
         assert_eq!(turns[..4].iter().collect::<BTreeSet<_>>().len(), 4, "{turns:?}");
         assert!(ids.contains(&turns[4]), "and then all over again");
+    }
+    /// And when all of it is looked at again in a later round it's not the one that looked at it, if that was the one that found no way.
+    #[test]
+    fn whoever_found_no_way_does_not_get_what_it_sees_in_the_next_round_either() {
+        let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
+        y.warm_up();
+        let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
+        let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
+        let (m, nobody) = (&mut y.boss, BTreeSet::new());
+        let desk = &mut Desk { called: &nobody, now: 1000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
+        b.helped = ids.iter().cloned().collect();
+        b.parts = tiles(&b.site, false);
+        for p in &mut b.parts { (p.need, p.extra, p.saw) = (Some(Goods::new()), 3, Some(ids[0].clone())); }
+        b.join();
+        let before: Vec<_> = b.parts.iter().map(|p| p.only.clone()).collect();
+        assert!(!before.is_empty() && !b.passes_on(desk) && !b.gathers, "nobody has failed yet");
+        b.failed.insert(ids[0].clone());
+        assert!(b.passes_on(desk) && b.gathers);
+        for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 3, None); }
+        b.steps = (0..3).map(|i| Pos { x: s.area.min.x - 1, y: s.area.min.y + 3 + i, z: s.area.min.z }).collect();
+        b.gather(desk);
+        assert!(b.parts.len() == 1 && b.parts[0].only.as_ref().is_some_and(|w| *w != ids[0]));
     }
     #[test]
     fn whoever_stands_high_up_takes_the_steps_up_there() {
