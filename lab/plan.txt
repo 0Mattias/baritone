@@ -1,11 +1,22 @@
-# hundred and ninth run: group 41 with what is left over going back into the chest
-V-houses | together | i66 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-V-houses9*2 | together | i66 | 5.9 --rounds 5
-V-stock*3 | crews | i66 | --kinds keep --limit 1500 --small --stock --ms 100
-V-keep*3 | crews | i66 | --kinds keep --limit 1000 --small --ms 100
-V-castle*3 | crews | i66 | --kinds castle --limit 2400 --small --ms 100
-V-hall*2 | crews | i66 | --kinds hall --limit 1800 --small --ms 100
-V-round*2 | crews | i66 | --kinds round --limit 1000 --small
-V-shapes*2 | crews | i66 | --kinds dome,pyramid,round,bridge,ship --limit 1200 --small
-V-keep4s*2 | known_S7 | i66 | keep4s
-V-heap4 | known_G5 | i66 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
+# hundred and tenth run: group 42 in normal survival, out of chests with exactly enough
+Z-food*6 | crews | i66 | --kinds keep --limit 1500 --small --food --ms 100
+Z-foodcastle*3 | crews | i66 | --kinds castle --limit 2400 --small --food --ms 100
+Z-foodstock*4 | crews | i66 | --kinds keep --limit 1500 --small --food --stock --ms 100
+Z-foodhill*3 | crews | i66 | --kinds keep --limit 1500 --small --food --hill --ms 100
+Z-foodround*3 | crews | i66 | --kinds round --limit 1000 --small --food
+Z-foodhall*2 | crews | i66 | --kinds hall --limit 1800 --small --food --ms 100
+Z-keep*2 | crews | i66 | --kinds keep --limit 1000 --small --ms 100
+Z-castle*2 | crews | i66 | --kinds castle --limit 2400 --small --ms 100
+Z-1.21.4 | versions | i66 | start 1 3 10
+Z-1.21.5 | versions | i66.1.21.5 | start 1 3 10
+Z-1.21.8 | versions | i66.1.21.8 | start 1 3 10
+Z-1.21.10 | versions | i66.1.21.10 | start 1 3 10
+Z-1.21.11 | versions | i66.1.21.11 | start 1 3 10
+Z-26.1 | versions | i66.26.1 | start 1 3 10
+Z-26.2 | versions | i66.26.2 | start 1 3 10
+Z-random*2 | known_P | i66 | random --n 66 --first 2{i}00
+Z-houses | together | i66 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+Z-corner | corner | i66 | --n 10
+Z-stockcastle*4 | crews | i66 | --kinds castle --limit 2400 --small --food --stock --ms 100
+Z-stock*4 | crews | i66 | --kinds keep --limit 1500 --small --stock --ms 100
+Z-house*2 | known_G4 | i66 | --kinds house --crews 4 --n 10 --first 3{i} --minutes 45 --limit 300
