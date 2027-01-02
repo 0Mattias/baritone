@@ -232,6 +232,11 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
         System.out.println("Open set size: " + openSet.size());
         System.out.println("PathNode map size: " + mapSize());
         System.out.println((int) (numNodes * 1.0 / ((System.currentTimeMillis() - startTime) / 1000F)) + " nodes per second");
+        if (openSet.isEmpty() && numEmptyChunk == 0 && calcContext.isOneOfSeveral()) {
+            // they would get nearer, and that was a step high up on the outside of a keep, with no way on or back but through its wall
+            logDebug("There's no way there, and it has looked at all of them");
+            return Optional.empty();
+        }
         Optional<IPath> result = bestSoFar(true, numNodes);
         if (result.isPresent()) {
             logDebug("Took " + (System.currentTimeMillis() - startTime) + "ms, " + numMovementsConsidered + " movements considered");
