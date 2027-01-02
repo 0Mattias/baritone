@@ -98,7 +98,9 @@ final class SwarmGround implements SwarmWork.Ground {
      * one jump gets it all the way down, and it has five hearts left then
      */
     private static final int JUMP_DOWN = 7;
+    private static final int NO_DAMAGE = 3;
     private static final int HEALTH_TO_JUMP_DOWN = 14;
+    private static final int HEALTH_LEFT_AT_LEAST = 6; // after a jump from where it would stand for good
     // digging has got nowhere for so long
     private static final int STILL_TICKS = 100;
     // questions about blocks that it looks into at a time
@@ -159,6 +161,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private volatile boolean climbsOnAnything;
     // before that it may jump down from higher up, off a roof for instance. digging itself out would leave a hole there
     private boolean jumpsDown;
+    private boolean jumpsAnyway; // there is no other way down at all
     private int jump = JUMP_DOWN;
     private int fewest;
     private boolean isNearlyWhole;
@@ -233,19 +236,19 @@ final class SwarmGround implements SwarmWork.Ground {
             return null;
         }
         // there may be more than one drop on the way, and each of them hurts
-        final int most = mostToJump(ctx.player().getHealth());
+        final int most = mostToJump(ctx.player().getHealth(), this.jumpsAnyway);
         return limits.fall() > most ? limits.falling(most < JUMP_DOWN ? 0 : JUMP_DOWN) : limits;
     }
 
-    private static int mostToJump(final float health) {
-        return (int) health - (HEALTH_TO_JUMP_DOWN - JUMP_DOWN);
+    private static int mostToJump(final float health, final boolean anyway) {
+        return (int) health - (anyway ? HEALTH_LEFT_AT_LEAST - NO_DAMAGE : HEALTH_TO_JUMP_DOWN - JUMP_DOWN);
     }
 
     /**
      * @param drop from here to where it wants to be
      */
-    static int jump(final int drop, final float health) {
-        return drop > JUMP_DOWN && drop <= mostToJump(health) ? drop : JUMP_DOWN;
+    static int jump(final int drop, final float health, final boolean anyway) {
+        return drop > JUMP_DOWN && drop <= mostToJump(health, anyway) ? drop : JUMP_DOWN;
     }
 
     /**
@@ -365,6 +368,7 @@ final class SwarmGround implements SwarmWork.Ground {
         this.around = Collections.emptyList();
         this.climbsOnAnything = false;
         this.jumpsDown = false;
+        this.jumpsAnyway = false;
         this.allowedAt = this.ticks - TICKS_FOR_A_SEARCH;
         this.plan = null;
         this.climbedOnNow.clear();
@@ -616,16 +620,28 @@ final class SwarmGround implements SwarmWork.Ground {
             return false;
         }
         if (this.anyWay && !(task.kind == SwarmTask.Kind.BUILD && this.climbsOnAnythingHelps(task) && this.hangsHigh())) {
-            return true;
+            if (this.jumpsAnyway || !this.hangsHigh() || baritone.getInventoryBehavior().hasGenericThrowaway()) {
+                return true;
+            }
+            // fourteen up on a log on the outside of a keep, with nothing to climb on left. there it stood until the others gave up
+            this.jumpsAnyway = true;
+            if (!this.jumpHelps(downTo(task))) {
+                this.jumpsAnyway = false;
+                return true;
+            }
         }
         this.allowMore(task);
         baritone.getPathingBehavior().softCancelIfSafe(); // the next search has begun already, with what was allowed before
         return false;
     }
 
+    private static int downTo(final SwarmTask task) {
+        return task.to != null ? task.to[1] : task.area != null ? task.area.minY : Integer.MAX_VALUE;
+    }
+
     private void allowMore(final SwarmTask task) {
-        if (this.jumpHelps(task.to != null ? task.to[1] : task.area != null ? task.area.minY : Integer.MAX_VALUE)) {
-            this.jumpDown(task.to != null ? task.to[1] : task.area.minY);
+        if (this.jumpHelps(downTo(task))) {
+            this.jumpDown(downTo(task));
         } else if (!this.anyWay) {
             this.anyWay = true;
         } else {
@@ -691,7 +707,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private boolean jumpHelps(final int down) {
         final int drop = ctx.playerFeet().getY() - down;
         // from further up it was allowed a smaller one only, and then it stood on its last step at a castle for minutes
-        return (!this.jumpsDown || jump(drop, ctx.player().getHealth()) > this.jump) && drop > Baritone.settings().maxFallHeightNoWater.value && ctx.player().getHealth() >= HEALTH_TO_JUMP_DOWN;
+        return (!this.jumpsDown || jump(drop, ctx.player().getHealth(), this.jumpsAnyway) > this.jump) && drop > Baritone.settings().maxFallHeightNoWater.value && ctx.player().getHealth() >= HEALTH_TO_JUMP_DOWN;
     }
 
     boolean jumpsDownFirst() {
@@ -706,7 +722,7 @@ final class SwarmGround implements SwarmWork.Ground {
 
     private void jumpDown(final int down) {
         this.jumpsDown = true;
-        this.jump = jump(ctx.playerFeet().getY() - down, ctx.player().getHealth());
+        this.jump = jump(ctx.playerFeet().getY() - down, ctx.player().getHealth(), this.jumpsAnyway);
     }
 
     private SwarmWork.Progress lookAtFarm(final SwarmTask task) {
