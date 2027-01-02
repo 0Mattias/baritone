@@ -536,6 +536,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int wentThroughAt;
     private static final int TICKS_TO_GO_ON = 40;
     private static final double HIGH_OUTSIDE = 40; // for a step that somebody has to climb out there for again at the end
+    private static final double SHUT_IN = 200; // for a step in the room that gets closed from outside
     private static final double HIGH_OUTSIDE_AT_THE_END = 200; // it may as well open the wall from inside, and close it again
     private static final int FROM_THERE = 5;
     private LongOpenHashSet waitsForBelow; // see waitsForTheLayerBelow, and comesWithTheLayerBelow when it goes up
@@ -7177,7 +7178,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             mayGo.remove(BetterBlockPos.longHash(on));
             staysFree.remove(BetterBlockPos.longHash(on));
         }
-        CalculationContext walk = new BuilderCalculationContext() {
+        BuilderCalculationContext walk = new BuilderCalculationContext() {
             @Override
             public double costOfPlacingAt(int x, int y, int z, BlockState current) {
                 return countsThem || staysFree.contains(BetterBlockPos.longHash(x, y, z)) ? COST_INF : super.costOfPlacingAt(x, y, z, current);
@@ -7188,6 +7189,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return mayGo.contains(BetterBlockPos.longHash(x, y, z)) ? super.breakCostMultiplierAt(x, y, z, current) : COST_INF;
             }
         };
+        walk.closesFromOutThere = part && tidies && !(desired.getBlock() instanceof AirBlock) && partOf.isOutOfTheWalls(wayIn.stand.x, wayIn.stand.y, wayIn.stand.z);
         if (desired.getBlock() instanceof AirBlock) { // all of it from that one place, he sees the step from there and hardly from any other
             if (!canStop || !feet.equals(wayIn.stand)) {
                 return new PathingCommandContext(new GoalBlock(wayIn.stand), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walk);
@@ -8395,6 +8397,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final boolean leavesARoom; // with nothing left to do in there. what it climbed on to get out at the top would stay
         private final boolean keepsOffTheWalls; // not when it has to break into all of those rooms, up in a tower that's from outside
         private boolean closesUp; // whoever clears up, while there's a hole to close
+        private boolean closesFromOutThere; // see goesIn
         private boolean opensForSteps; // over the wall he goes back and forth for what he has climbed it on, on both sides
         private final boolean staysInside; // the rooms come first, and then what stands outside from the ground
         private final double placeIncorrectCost;
@@ -8587,6 +8590,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         private double costOfOneMore(int x, int y, int z) {
             int times = comesBack.get(BetterBlockPos.longHash(x, y, z));
+            if (closesFromOutThere && times < COMES_BACK_FOR_EVER) {
+                // up through the last hole in a roof, and then it closed that from above with its steps in there. so it opened the roof for those, and had
+                // the next hole to close, five minutes long
+                return times * COMES_BACK_COST + (buildsTogether.isOutOfTheWalls(x, y, z) ? 0 : SHUT_IN);
+            }
             double again = (keepsOffTheWalls || part && (leavesSteps || tidies)) && buildsTogether.isHighOutside(x, y, z) ? keepsOffTheWalls ? HIGH_OUTSIDE_AT_THE_END : HIGH_OUTSIDE : 0;
             again += opensForSteps ? COMES_BACK_COST : 0; // also where there hasn't been one yet, or he goes on along the wall with it
             // in a tower it had climbed so often for the last hole that the way up through the wall was cheaper than one more step in the room, and that
