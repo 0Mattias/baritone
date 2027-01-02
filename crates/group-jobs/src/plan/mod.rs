@@ -437,16 +437,20 @@ impl Boss {
             out.sort_by_key(|o| o.0);
             // High up it only has to step aside. One of them was sent down to the ground from there, and dug its way through eight blocks of a keep's wall.
             let high = *big && p.y > g.min.y + STAY_UP;
+            let mut near = 0;
             if high {
                 let m = g.middle();
                 let mut beside: Vec<Pos> = [(3, 0), (-3, 0), (0, 3), (0, -3)].map(|(x, z)| p.add(x, 0, z)).into_iter().filter(|q| g.covers(*q)).collect();
                 beside.sort_by_key(|q| q.flat(Pos { y: q.y, ..m }) as i64);
+                near = beside.len();
                 out.splice(0..0, beside.into_iter().map(|q| (0, q)));
             }
             // Off the nearest side, or the next one if there was no way to the last. Somebody's house may stand there, so nothing gets
             // broken before all four have been tried.
             let last = bot.order.as_ref().and_then(|o| if let Act::Go { to, near: 1, gently } = o.act { out.iter().position(|(_, q)| *q == to).map(|i| (i, gently)) } else { None });
-            let (side, gently) = match last { None => (0, true), Some((i, _)) if i + 1 == out.len() => (0, high), Some((i, gently)) => (i + 1, gently) };
+            // Up there it only digs when there is no other way, and only to where it's three blocks beside. One stood in a hole of a keep's wall that
+            // it had made itself, with no way out of it, until the whole job was given up.
+            let (side, gently) = match last { None => (0, true), Some((i, _)) if i + 1 == out.len() => (0, near == 0 && high), Some((i, false)) if high && i + 1 >= near => (0, true), Some((i, gently)) => (i + 1, gently) };
             let to = out[side].1;
             self.next += 1;
             acts.insert(b.clone(), (0, self.next, Act::Go { to, near: 1, gently }));

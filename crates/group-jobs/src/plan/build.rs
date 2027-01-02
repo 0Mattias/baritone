@@ -142,6 +142,8 @@ pub struct Build {
     failed: BTreeSet<String>,
     shared_at: i64,
     shared: u32,
+    /// How many were left when they were shared out last.
+    shared_with: u32,
     /// What they have taken to climb with, which may be nothing that the building is made of.
     lent: BTreeSet<Item>,
     /// Since when they bring that back.
@@ -194,7 +196,7 @@ const NO_ANSWER: u32 = 6;
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
         let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, ways: 0, last: u32::MAX, asked: None, only: None, lying: 0, saw: None, zone: None, no: vec![], promised: None }] } else { split(&site, &cut) };
-        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, sharers: vec![], failed: BTreeSet::new(), shared_at: 0, shared: 0, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
+        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, sharers: vec![], failed: BTreeSet::new(), shared_at: 0, shared: 0, shared_with: u32::MAX, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -592,7 +594,12 @@ impl Build {
         let idle = all.iter().filter(|b| !open.iter().any(|p| p.only.as_ref() == Some(b) || p.by.as_ref().is_some_and(|o| o.0 == **b))).count();
         // Everybody counts all of them. At a castle four times nine was enough to share the last nine out again every forty seconds, and each
         // time another one began to build its way up to them.
-        if idle == 0 || open.iter().map(|p| p.extra).max().unwrap_or(0) < SHARE_AGAIN { return; }
+        let left = open.iter().map(|p| p.extra).max().unwrap_or(0);
+        if idle == 0 || left < SHARE_AGAIN { return; }
+        // The last one at a castle hung in the tip of a tower. Whoever went up there put twenty steps under itself on the way, and was told to take
+        // those down again before it had got there, for a quarter of an hour.
+        if left >= self.shared_with && desk.now - self.shared_at < 4 * SHARE_AFTER { return; }
+        self.shared_with = left;
         self.climbed.extend(all);
         self.climbed.extend(self.parts.iter().filter_map(|p| p.only.clone()));
         self.let_go(desk);
@@ -1208,6 +1215,10 @@ mod tests {
         b.parts[0].extra = SHARE_AGAIN - 1;
         b.plan(desk, &ids);
         assert!(!b.gathers, "so few are for one");
+        (b.parts[0].extra, b.shared_with) = (rest.len() as u32, rest.len() as u32);
+        b.plan(desk, &ids);
+        assert!(!b.gathers, "no fewer than the last time: it may be on its way up to the last one");
+        (b.parts[0].extra, b.shared_with) = (SHARE_AGAIN - 1, u32::MAX);
         b.parts[1].extra = SHARE_AGAIN - 1;
         b.plan(desk, &ids);
         assert!(!b.gathers, "both count the same few");
@@ -1313,7 +1324,7 @@ mod tests {
     /// anything it dug one, down through eight blocks of the wall.
     #[test]
     fn whoever_is_in_the_way_high_up_only_steps_aside_and_breaks_nothing() {
-        for (high, digs) in [(12, false), (1, true)] {
+        for high in [12, 1] {
             let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
             y.warm_up();
             let m = &mut y.boss;
@@ -1332,7 +1343,8 @@ mod tests {
                 bot.state.as_mut().unwrap().report = Report { task, how: How::Stuck(Why::NoWay), need: Goods::new(), extra: 0 };
                 bot.order = Some(Order { bot: id.clone(), n: task, until: 1000, task, act });
             }
-            assert_eq!(ways.iter().any(|w| !w.1), digs, "{ways:?}");
+            let digs: Vec<_> = ways.iter().enumerate().filter(|(_, w)| !w.1).collect();
+            assert!(!digs.is_empty() && digs.iter().all(|(i, w)| *i >= 4 && (high < 4 || *i >= 8 && w.0.y == at.y)), "only when there is no way at all, and high up only to beside it: {ways:?}");
             assert_eq!(ways[0].0.y == at.y, high > 4, "first beside where it is: {ways:?}");
             assert!(ways.iter().all(|w| w.0.y != at.y || s.area.covers(w.0)), "and not out into the air: {ways:?}");
             // and from where it stands beside it already
