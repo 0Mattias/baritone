@@ -86,11 +86,13 @@ public class CalculationContext {
     public int minFallHeight;
     public int maxFallHeightNoWater;
     private static final int NO_FALL_DAMAGE = 1000;
+    private static final double PILLARS_OF_MANY = 60; // the next one can't get up there on it, and nobody down again
     public final int maxFallHeightBucket;
     public final double waterWalkSpeed;
     public double breakBlockAdditionalCost;
     public double backtrackCostFavoringCoefficient;
     public double jumpPenalty;
+    public final double pillarPenalty; // for each block of it, on top of everything else
     public boolean mayPutStepsBelow; // where it's too far down to fall, one at the wall below us
     public final double walkOnWaterOnePenalty;
     public final boolean allowWalkOnMagmaBlocks;
@@ -194,6 +196,7 @@ public class CalculationContext {
         this.breakBlockAdditionalCost = Baritone.settings().blockBreakAdditionalPenalty.value;
         this.backtrackCostFavoringCoefficient = Baritone.settings().backtrackCostFavoringCoefficient.value;
         this.jumpPenalty = Baritone.settings().jumpPenalty.value;
+        this.pillarPenalty = swarmLimits != null && swarmLimits.climbs() ? PILLARS_OF_MANY : 0;
         this.walkOnWaterOnePenalty = Baritone.settings().walkOnWaterOnePenalty.value;
         this.allowWalkOnMagmaBlocks = Baritone.settings().allowWalkOnMagmaBlocks.value;
         // why cache these things here, why not let the movements just get directly from settings?
@@ -331,6 +334,27 @@ public class CalculationContext {
         return placeBlockCost;
     }
 
+    /**
+     * The same for one that doesn't go under our own feet, so nothing has come below it on our way there
+     */
+    public double costOfPlacingAhead(int x, int y, int z, BlockState current) {
+        return costOfPlacingAt(x, y, z, current);
+    }
+
+    /**
+     * Whether it may dig its way down through that
+     */
+    public boolean digsDown(int x, int y, int z, BlockState current) {
+        return true;
+    }
+
+    /**
+     * Whether it may take that out from under its feet with only air below it, and fall
+     */
+    public boolean dropsThrough(int x, int y, int z, BlockState current) {
+        return false;
+    }
+
     public double breakCostMultiplierAt(int x, int y, int z, BlockState current) {
         if (!allowBreak && !allowBreakAnyway.contains(current.getBlock())) {
             return COST_INF;
@@ -351,6 +375,6 @@ public class CalculationContext {
     }
 
     public final boolean mayPlaceAt(int x, int y, int z) {
-        return !isPossiblyProtected(x, y, z) && (swarmLimits == null || swarmLimits.mayPlace(x, y, z));
+        return (refused == null || !refused.contains(x, y, z)) && (swarmLimits == null || swarmLimits.mayPlace(x, y, z));
     }
 }
