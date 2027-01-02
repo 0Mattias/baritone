@@ -177,6 +177,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final double OPENS_AGAIN = 4; // the last steps lie all over a keep, and on their way from one to the next they went down through floor after floor. somebody had to come back to each of those holes
     private static final double ALONG_THE_WALL = 4; // each step out there is one more to take away, by somebody who gets to it
     private static final double HARD_TO_PUT_BACK = 2.5; // and four of them went out through the logs in the corner of a keep, and then nobody found a spot to put those back upright from. still less than the ground, see SwarmLimits.SPARED
+    private static final double NO_OTHER_ONE = 10; // at two and a half times as much a castle still ended eleven panes short
     private static final int IN_VAIN_TICKS = 400;
     private static final int MAX_AT_ONCE = 8;
     private static final Set<Block> GROUND = ImmutableSet.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT, Blocks.PODZOL, Blocks.MYCELIUM, Blocks.MUD, Blocks.CLAY, Blocks.SAND, Blocks.RED_SAND, Blocks.GRAVEL,
@@ -8619,7 +8620,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     if (!opensForSteps && (keepsAll || !mayBreakKept && schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current))) || undoneTooOften.contains(BetterBlockPos.longHash(x, y, z))) {
                         return COST_INF;
                     }
-                    return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value * (part && tidies ? OPENS_AGAIN : 1) * (isGoneForGood(sch) || part && tidies && isTurned(sch) ? HARD_TO_PUT_BACK : 1);
+                    return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value * (part && tidies ? OPENS_AGAIN : 1) * (isGoneForGood(sch) && (part || !containsBlockState(placeable, sch)) ? NO_OTHER_ONE
+                            : isGoneForGood(sch) || part && tidies && isTurned(sch) ? HARD_TO_PUT_BACK : 1);
                 } else {
                     // can break if it's wrong
                     // would be great to return less than 1 here, but that would actually make the cost calculation messed up
