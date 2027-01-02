@@ -74,6 +74,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -153,6 +154,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private int again;
     // it found no way with what it may do as a rule, and now may do a little more
     private boolean anyWay;
+    private List<SwarmBox> around = Collections.emptyList(); // where others are at work and it's shut in itself, see isHopeless
     // and with no dirt left to climb on, of what it builds with. it stood on a single step outside a keep for ten minutes, fifteen up
     private volatile boolean climbsOnAnything;
     // before that it may jump down from higher up, off a roof for instance. digging itself out would leave a hole there
@@ -360,6 +362,7 @@ final class SwarmGround implements SwarmWork.Ground {
         }
         this.fewest = Integer.MAX_VALUE;
         this.anyWay = false;
+        this.around = Collections.emptyList();
         this.climbsOnAnything = false;
         this.jumpsDown = false;
         this.allowedAt = this.ticks - TICKS_FOR_A_SEARCH;
@@ -439,6 +442,23 @@ final class SwarmGround implements SwarmWork.Ground {
         }
     }
 
+    /**
+     * Where the others are at work
+     */
+    private List<SwarmBox> offFor(final SwarmTask task) {
+        return this.around.isEmpty() ? task.off : task.off.stream().filter(box -> !this.digsIn(box)).collect(Collectors.toList());
+    }
+
+    // the planner says the same again every now and then, and that's another box with the same corners
+    private boolean digsIn(final SwarmBox box) {
+        return this.around.stream().anyMatch(other -> other.toString().equals(box.toString()));
+    }
+
+    private List<SwarmBox> around(final SwarmTask task) {
+        final BlockPos feet = ctx.playerFeet();
+        return task.off.stream().filter(box -> box.has(feet.getX(), feet.getY(), feet.getZ())).collect(Collectors.toList());
+    }
+
     private SwarmLimits limitsFor(final SwarmTask task) {
         if (this.plan != null) {
             this.plan.leaveAlone(task.off);
@@ -456,19 +476,20 @@ final class SwarmGround implements SwarmWork.Ground {
             return ONLY_WALK; // nobody digs through somebody's barn for some wheat
         }
         final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
+        final List<SwarmBox> off = this.offFor(task);
         if (this.anyWay) {
-            return new SwarmLimits(task.off, null, null).sparing(building == null ? null : building::isGround);
+            return new SwarmLimits(off, null, null).sparing(building == null ? null : building::isGround).under(building == null ? null : building.whole);
         }
         if (task.kind == SwarmTask.Kind.BUILD) {
             // the builder itself leaves alone what is right in the rest of the building, see isKept
             final SwarmPlan plan = this.plan;
-            return task.leave && plan != null ? new SwarmLimits(task.off, plan.whole, (x, y, z, current) -> this.stepsOff && plan.isRightThere(x, y, z, current)).climbing(plan::staysFree) // all of that goes at the end
-                    : new SwarmLimits(task.off, plan == null ? null : plan.site, null);
+            return task.leave && plan != null ? new SwarmLimits(off, plan.whole, (x, y, z, current) -> this.stepsOff && plan.isRightThere(x, y, z, current)).climbing(plan::staysFree) // all of that goes at the end
+                    : new SwarmLimits(off, plan == null ? null : plan.site, null);
         }
         if (task.gently) {
             // it only makes room, and there may be somebody's house next door. but out of its own building it may have to climb
             return new SwarmLimits(task.off, building == null ? NOWHERE : building.site, (x, y, z, current) -> !this.scaffolding.contains(BlockPos.asLong(x, y, z))
-                    || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) && !(this.borrowed.contains(BlockPos.asLong(x, y, z)) && SwarmPlan.isPlain(current)) || building != null && building.isRightThere(x, y, z, current));
+                    || !SwarmPlan.isToClimbOn(current) && !(this.borrowed.contains(BlockPos.asLong(x, y, z)) && SwarmPlan.isPlain(current)) || building != null && building.isRightThere(x, y, z, current));
         }
         return building == null ? null : new SwarmLimits(task.off, building.site, (x, y, z, current) -> building.isRightThere(x, y, z, current) || building.isGround(x, y, z, current));
     }
@@ -585,6 +606,15 @@ final class SwarmGround implements SwarmWork.Ground {
      * No way with what it's allowed: allows it more, or if that's how it is already says so
      */
     private boolean isHopeless(final SwarmTask task) {
+        // in a tower room without a door two of them stood for four minutes, as all around them was for the others to clear up
+        final List<SwarmBox> shutsIn = task.kind == SwarmTask.Kind.BUILD && !task.leave ? this.around(task) : Collections.emptyList();
+        if (!shutsIn.stream().allMatch(this::digsIn)) { // on its way out it may have come to where yet another one is at work
+            this.around = Stream.concat(this.around.stream(), shutsIn.stream()).collect(Collectors.toList());
+            this.allowedAt = this.ticks;
+            this.update(task);
+            baritone.getPathingBehavior().softCancelIfSafe();
+            return false;
+        }
         if (this.anyWay && !(task.kind == SwarmTask.Kind.BUILD && this.climbsOnAnythingHelps(task) && this.hangsHigh())) {
             return true;
         }
@@ -786,7 +816,7 @@ final class SwarmGround implements SwarmWork.Ground {
             this.isNearlyWhole = false;
             for (final int[] step : task.steps) { // and what it has put there itself since they all said where theirs are
                 final BlockState there = this.seen(step[0], step[1], step[2]); // not there yet when it's on its way back from a chest
-                if (there == null && this.plan.whole.has(step[0], step[1], step[2]) || this.plan.isInTheWay(step[0], step[1], step[2], there, true)) {
+                if (there == null && this.plan.mayClimbAt(step[0], step[1], step[2]) || this.plan.isInTheWay(step[0], step[1], step[2], there, true)) {
                     this.scaffolding.add(BlockPos.asLong(step[0], step[1], step[2]));
                     if (there == null || !this.plan.isInTheWay(step[0], step[1], step[2], there)) {
                         this.borrowed.add(BlockPos.asLong(step[0], step[1], step[2])); // whoever said so had no dirt left
@@ -796,6 +826,10 @@ final class SwarmGround implements SwarmWork.Ground {
             this.knownIn = this.dimension();
             this.update(task);
             this.build(task);
+        }
+        if (!this.around.isEmpty() && this.around(task).isEmpty() && ctx.player().onGround()) { // out of there
+            this.around = Collections.emptyList();
+            this.update(task);
         }
         if (this.beforeDoors != null) {
             if (this.builder().isBuildingPart()) {
@@ -813,6 +847,10 @@ final class SwarmGround implements SwarmWork.Ground {
             this.plan.onlyDoors(false);
             this.count = null;
             this.counted = null;
+        }
+        if (this.counted != null && this.counted.done && baritone.getPathingBehavior().getPlacedBlocks().waitsForAnswer()) { // or its last step comes back when it has said that it's done
+            this.counted = null;
+            this.count = null;
         }
         if (this.count == null) {
             this.count = new SwarmPlan.Count(this.plan, this::seen);
@@ -1149,6 +1187,9 @@ final class SwarmGround implements SwarmWork.Ground {
     private void findWhoStandsOnAStep(final SwarmWork.Progress progress) {
         final BlockPos eyes = BlockPos.containing(ctx.player().getEyePosition());
         for (final BlockPos pos : BlockPos.betweenClosed(eyes.offset(-5, -5, -5), eyes.offset(5, 5, 5))) {
+            if (!this.plan.building.has(pos.getX(), pos.getY(), pos.getZ()) && !this.scaffolding.contains(pos.asLong())) {
+                continue; // the ground beside it, and whoever stands on that is in nobody's way
+            }
             if (!this.plan.area.has(pos.getX(), pos.getY(), pos.getZ()) || this.limits != null && this.limits.isOff(pos.getX(), pos.getY(), pos.getZ()) || !this.plan.isInTheWay(pos.getX(), pos.getY(), pos.getZ(), this.seen(pos.getX(), pos.getY(), pos.getZ()))) {
                 continue;
             }
@@ -1431,7 +1472,11 @@ final class SwarmGround implements SwarmWork.Ground {
                     final JsonObject what = new JsonObject();
                     what.addProperty("of", "build");
                     what.add("need", SwarmWork.goods(look.count.need()));
-                    what.addProperty("extra", look.count.extra() + look.count.open() + (look.plan.isLastLook() && this.room() > 0 ? (int) this.drops(look.plan).filter(drop -> !look.plan.isOutOfReach(drop, this::seen)).count() : 0));
+                    final int lying = look.plan.isLastLook() && this.room() > 0 ? (int) this.drops(look.plan).filter(drop -> !look.plan.isOutOfReach(drop, this::seen)).count() : 0;
+                    what.addProperty("extra", look.count.extra() + look.count.open() + lying);
+                    if (lying > 0) {
+                        what.addProperty("lying", lying); // everybody sees those, so they can share them
+                    }
                     if (look.plan.isLastLook()) {
                         what.add("steps", this.steps(look.plan));
                     }
@@ -1450,7 +1495,7 @@ final class SwarmGround implements SwarmWork.Ground {
             final int x = BlockPos.getX(step);
             final int y = BlockPos.getY(step);
             final int z = BlockPos.getZ(step);
-            if (steps.size() < SwarmTask.MAX_STEPS && plan.area.has(x, y, z) && plan.isInTheWay(x, y, z, this.seen(x, y, z))) {
+            if (steps.size() < SwarmTask.MAX_STEPS && plan.site.has(x, y, z) && plan.isInTheWay(x, y, z, this.seen(x, y, z))) { // also a little beside it, as it takes those away too. at a keep five of them stayed there for good
                 steps.add(spot(new int[]{x, y, z}));
             }
         }
