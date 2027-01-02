@@ -1,6 +1,6 @@
-"""Several bots at one big build, with the real controller: crews [--kinds hall,keep,castle] [--crews 4] [--bots 4] [--limit 1500] [--small]
+"""Several bots at one big build, with the real controller: crews [--kinds hall,keep,castle] [--crews 4] [--bots 4] [--limit 1500] [--small] [--stock: all of it in chests]
 The plans are those that one alone builds in known_S3. Counted as in known_G4."""
-import argparse, time
+import argparse, os, time
 from parts import known_G4 as G4, known_S3 as S3
 from parts.shapes import SHAPES
 
@@ -12,7 +12,9 @@ class Yard(G4.Yard):
 
 
 def run(lab, more):
-    p = argparse.ArgumentParser(); p.add_argument("--kinds", default="hall,keep"); p.add_argument("--crews", default="4"); p.add_argument("--bots", type=int, default=4); p.add_argument("--limit", type=int, default=1500); p.add_argument("--n", type=int, default=1); p.add_argument("--small", action="store_true"); a = p.parse_args(more)
+    p = argparse.ArgumentParser(); p.add_argument("--kinds", default="hall,keep"); p.add_argument("--crews", default="4"); p.add_argument("--bots", type=int, default=4); p.add_argument("--limit", type=int, default=1500); p.add_argument("--n", type=int, default=1); p.add_argument("--small", action="store_true"); p.add_argument("--stock", action="store_true"); p.add_argument("--hill", action="store_true"); a = p.parse_args(more)
+    if a.stock: os.environ["STOCK"] = "1"
+    if a.hill: os.environ["HILL"] = "1"
     for k in BIG: G4.KINDS[k] = lambda seed, k=k: whole(k)
     y = Yard(lab, a); runs = []
     for _ in range(a.n):

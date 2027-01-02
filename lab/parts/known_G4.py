@@ -115,10 +115,22 @@ class Yard:
         s(f"forceload add {x - 10} {z - 10} {x + w + 10} {z + l + 10}", "(1 s)", *(f"tp {n} {x - 5}.5 {G} {z + 1.5 * i + .5:.1f} -90 0" for i, n in enumerate(self.names)), "(3 s)", f"fill {x - 8} 62 {z - 8} {x + w + 7} 63 {z + l + 7} polished_andesite", "kill @e[type=item]", "(1.5 s)"); need = items(want)
         for i, n in enumerate(self.names):
             things = ["diamond_pickaxe", "diamond_axe", "diamond_shovel", "dirt 32"]
-            for k, v in sorted(need.items(), key=lambda q: q[1]):  # of what it takes most nobody has to carry all, but there are only 36 slots
+            for k, v in [] if os.environ.get("STOCK") else sorted(need.items(), key=lambda q: q[1]):  # of what it takes most nobody has to carry all, but there are only 36 slots
                 v = math.ceil(v * self.share) + 2
                 while v > 0: things.append(f"{k} {min(v, 64)}"); v -= 64
             s(f"clear {n}", f"effect give {n} instant_health 1 10 true"); n in names and s(*(f"item replace entity {n} {'hotbar.' + str(i) if i < 9 else 'inventory.' + str(i - 9)} with {t}" for i, t in enumerate(things[:36])))
+        chests = []
+        if os.environ.get("STOCK"):  # all of it lies in chests beside the site, and nobody has more than tools and some dirt
+            stacks = [f"{k} {min(64, m - i)}" for k, v in sorted([*need.items(), ("dirt", 190)], key=lambda q: -q[1]) for m in [v + 2] for i in range(0, m, 64)]
+            chests = [(x - 7, G, z + 3 * i) for i in range(math.ceil(len(stacks) / 27))]
+            for i, q in enumerate(chests): s("setblock %d %d %d chest" % q, *("item replace block %d %d %d container.%d with %s" % (*q, j, t) for j, t in enumerate(stacks[27 * i:27 * i + 27])))
+        if os.environ.get("HILL"):  # on a slope, as it is out there: up to four blocks to dig away, and hollows up to three deep under its floor
+            rise = lambda i, j: round(.5 + 3.5 * math.sin(i / 4 + seed) * math.cos(j / 5)) if i > -3 else 0
+            for i in range(-8, w + 8):
+                for j in range(-8, l + 8):
+                    r = rise(i, j); c = (x + i, z + j)
+                    if r > 0: s(f"fill {c[0]} {G} {c[1]} {c[0]} {G + r - 1} {c[1]} dirt", f"setblock {c[0]} {G + r - 1} {c[1]} grass_block")
+                    elif r < 0: s(f"fill {c[0]} {G + r} {c[1]} {c[0]} {G - 1} {c[1]} air", f"setblock {c[0]} {G + r - 1} {c[1]} grass_block")
         if os.environ.get("START"):  # as a miss left it: -5,24,5 isn't there yet, +4,1,4=cobblestone is too much
             start = dict(want)
             for q in os.environ["START"].split(";"):
@@ -129,7 +141,8 @@ class Yard:
                 n, _, of = q.partition("="); s(*(f"clear {n} {b}" for b in of.split(",")))
             for q in filter(None, os.environ.get("AT", "").split(";")):  # and who stood where, Runner=13,15,11
                 n, _, at = q.partition("="); at = tuple(map(int, at.split(","))); s(f"tp {n} {x + at[0]}.5 {G + at[1]} {z + at[2]}.5", "(0.5 s)")
-        far = (x - 8, 60, z - 8, x + w + 7, G + h + 5, z + l + 7); before = self.gs[0].dump(*far); p = control(self.lab, s, None, "--plans", self.plans); p.type(f"wait bots {self.a.bots} 60"); p.wait(f"{self.a.bots}|bots", 40); time.sleep(3); marks = [len(g.ticks()) for g in self.gs]; chat = [g.mark() for g in self.gs]
+        s("(2 s)")  # until everybody has seen that
+        far = (x - 8, 60, z - 8, x + w + 7, G + h + 5, z + l + 7); before = self.gs[0].dump(*far); p = control(self.lab, s, None, "--plans", self.plans); p.type(f"wait bots {self.a.bots} 60"); p.wait(f"{self.a.bots}|bots", 40); [p.type("chest %d %d %d" % q) for q in chests]; time.sleep(3); marks = [len(g.ticks()) for g in self.gs]; chat = [g.mark() for g in self.gs]
         p.type(f"build {name}.schem {x} {G} {z} {'all' if crew == self.a.bots else ','.join(names)}"); t = time.monotonic(); n0 = len(p.lines); needs = 0; at, still, stood, over, stages = {}, collections.defaultdict(list), [], None, []
         while time.monotonic() - t < self.a.limit + 5:  # every second where each is, and what the controller has him do
             k = len(p.lines); p.type("who"); p.wait(rf"^{self.names[-1]}\s", 3, k); time.sleep(.05); say = who_all(p, k); job = next((q for q in p.lines[k:] if q.startswith("job ")), None); needs = needs + 1 if job and ("It needs" in job or "stands at" in job) else 0
@@ -150,7 +163,7 @@ class Yard:
         secs = time.monotonic() - t; p.type("stop now"); time.sleep(1.5); p.type("quit now"); p.end(15); time.sleep(.5)
         now = self.gs[0].dump(*far); inside = lambda c: 0 <= c[0] - x < w and 0 <= c[1] - G < h and 0 <= c[2] - z < l; rel = lambda c: f"{c[0] - x},{c[1] - G},{c[2] - z}"
         wrong = [f"{rel(c)} {brief(now[c])} for {brief(want.get((c[0] - x, c[1] - G, c[2] - z), 'air'))}" for c in now if inside(c) and now[c] != want.get((c[0] - x, c[1] - G, c[2] - z), "air")]
-        out = [c for c in now if not inside(c) and now[c] != before[c]]; dug = [c for c in out if before[c] != "air"]; left = [c for c in out if before[c] == "air"]
+        out = [c for c in now if not inside(c) and now[c] != before[c] and c not in chests]; dug = [c for c in out if before[c] != "air"]; left = [c for c in out if before[c] == "air"]
         hurt = {}; stuck = []
         for g, m in zip(self.gs[:crew], marks):
             hp = [r[7] for r in g.ticks()[m:]]; lost = sum(max(0, a - b) for a, b in zip(hp, hp[1:])); lost and hurt.__setitem__(g.name, round(lost, 1)); q = g.state(); q and shut(now, q["pos"], (x, G, z, x + w - 1, G + h - 1, z + l - 1)) and stuck.append(f"{g.name} at {[round(c - e, 1) for c, e in zip(q['pos'], (x, G, z))]}")
