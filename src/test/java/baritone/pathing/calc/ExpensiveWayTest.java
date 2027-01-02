@@ -110,7 +110,7 @@ public class ExpensiveWayTest {
             }
 
             @Override
-            public boolean isTooFarOff(int x, int z) {
+            public boolean isTooFarOff(int x, int y, int z) {
                 return far > 0 && Math.max(Math.abs(x), Math.abs(z)) > far;
             }
         };
