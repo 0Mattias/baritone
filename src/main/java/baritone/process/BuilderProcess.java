@@ -426,6 +426,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean mayBreakKept; // see ISchematic.isKept. only while there is no way to get on without
     private int noWayAround; // how often that was
     private boolean goesStraight; // see GoalStraight
+    private boolean goesStraighter; // that one ended somewhere else
     private boolean noWayEvenSo; // to what's still to be placed
     private int finished;
     private List<BlockState> approxPlaceable = Collections.emptyList(); // nothing we know of before the first tick
@@ -743,6 +744,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.mayBreakKept = false;
         this.noWayAround = 0;
         this.goesStraight = false;
+        this.goesStraighter = false;
         this.finished = 0;
         this.hopeless = new Long2ObjectOpenHashMap<>();
         this.attempts.clear();
@@ -2532,12 +2534,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         PathingCommand command = onTick(calcFailed, isSafeToCancel, 0);
         if (command == null || command.goal == null) {
             goesStraight = false;
+            goesStraighter = false;
             return command;
         }
         if (!goesStraight && !(tidies && takesFootingDown && climbsToFooting)) {
+            goesStraighter = false;
             return command;
         }
-        Goal straight = new GoalStraight(command.goal);
+        Goal straight = new GoalStraight(command.goal, goesStraighter);
         return command instanceof PathingCommandContext ? new PathingCommandContext(straight, command.commandType, ((PathingCommandContext) command).desiredCalcContext) : new PathingCommand(straight, command.commandType);
     }
 
@@ -4863,6 +4867,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (way != wayShort) {
             boolean isShort = way != null && !onlyWalked && !nowDown.isEmpty() && !way.getGoal().isInGoal(way.getDest());
+            goesStraighter |= isShort && way.getGoal() instanceof GoalStraight;
             wayShort = isShort ? way : null;
             wayShortTo = isShort ? nowDown : Collections.emptySet();
         }
@@ -6052,15 +6057,20 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * From the ground to the tip of a tower the search looked at half of the castle and a million places, and was out of time. What each
-     * block up costs isn't known to a goal. Like this it's no longer the cheapest way, but it's found
+     * block up costs isn't known to a goal. Like this it's no longer the cheapest way, but it's found.
+     * To a step high up on the outside of a round tower even that looked at all the land around first, as far as there was any, and then
+     * climbed up inside, which got it nearest. It did so for ten minutes. So then a block nearer counts for more than a block up costs
      */
     private static final class GoalStraight implements Goal {
 
         private static final double WEIGHT = 3;
+        private static final double WEIGHT_OF_STRAIGHTER = 15;
         private final Goal goal;
+        private final double weight;
 
-        private GoalStraight(Goal goal) {
+        private GoalStraight(Goal goal, boolean straighter) {
             this.goal = goal;
+            this.weight = straighter ? WEIGHT_OF_STRAIGHTER : WEIGHT;
         }
 
         @Override
@@ -6070,17 +6080,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         @Override
         public double heuristic(int x, int y, int z) {
-            return WEIGHT * goal.heuristic(x, y, z);
+            return weight * goal.heuristic(x, y, z);
         }
 
         @Override
         public double heuristic() {
-            return WEIGHT * goal.heuristic();
+            return weight * goal.heuristic();
         }
 
         @Override
         public boolean equals(Object o) {
-            return o instanceof GoalStraight && goal.equals(((GoalStraight) o).goal);
+            return o instanceof GoalStraight && weight == ((GoalStraight) o).weight && goal.equals(((GoalStraight) o).goal);
         }
 
         @Override
@@ -6090,7 +6100,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         @Override
         public String toString() {
-            return "Straight{" + goal + "}";
+            return (weight == WEIGHT ? "Straight{" : "Straighter{") + goal + "}";
         }
     }
 
