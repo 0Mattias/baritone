@@ -85,6 +85,10 @@ impl Part {
     fn done(&self) -> bool { self.extra == 0 && self.need.as_ref().is_some_and(|n| n.is_empty()) }
 }
 
+/// When one last went to get back what they have climbed on, and whether that was for want of dirt or because it had nothing else to do.
+#[derive(Clone, Copy, Default)]
+struct Back { at: i64, short: bool, low: bool }
+
 /// What a bot of the crew is on.
 struct Hand { task: Task, act: Act, part: Option<usize>, chest: bool }
 
@@ -153,8 +157,10 @@ pub struct Build {
     lent: BTreeSet<Item>,
     /// Since when they bring that back.
     tidy: Option<i64>,
-    /// Who went to get its own steps back, and when last.
-    back: BTreeMap<String, i64>,
+    /// Who went to pick up what lies about, or to get its own steps back.
+    back: BTreeMap<String, Back>,
+    /// Who has had nothing to do, and since when.
+    idle: BTreeMap<String, i64>,
 }
 
 /// How often it is looked over before the planner says that something keeps going wrong.
@@ -172,6 +178,9 @@ const SCAFFOLD_LEAST: u32 = 12;
 const ENOUGH_BACK: u32 = 32;
 const LONGEST_BACK: i64 = 800;
 const BACK_AGAIN: i64 = 2000;
+/// So long it stays where it is when there's nothing to do for a moment. Then it picks up what lies about: after five minutes that is gone.
+const IDLE: i64 = 200;
+const GROUND_FLOOR: i32 = 2;
 /// What else will do, where there is more of it than the building still needs. Baritone climbs with these too.
 const INSTEAD: [&str; 3] = ["cobblestone", "stone", "netherrack"];
 /// The way to a pile of steps takes as long as so many of them. The last six at a castle were in the tips of two towers and in a room, and one went
@@ -211,7 +220,7 @@ const NO_ANSWER: u32 = 6;
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
         let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, ways: 0, last: u32::MAX, asked: None, only: None, lying: 0, saw: None, zone: None, no: vec![], promised: None }] } else { split(&site, &cut) };
-        Build { fills: false, site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, sharers: vec![], failed: BTreeSet::new(), shared_at: 0, shared: 0, shared_with: u32::MAX, back: BTreeMap::new(), lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
+        Build { fills: false, site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, sharers: vec![], failed: BTreeSet::new(), shared_at: 0, shared: 0, shared_with: u32::MAX, back: BTreeMap::new(), idle: BTreeMap::new(), lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -374,6 +383,17 @@ impl Build {
             // Nothing for it here. What it still has of the material goes back when somebody else has to do what that is for. But only then: for the last
             // hundred blocks of a keep they went down to the chest with all that they had after each small part, and up again. Of a part that lacks
             // something whoever has it does the rest as soon as it's free.
+            if desk.now - *self.idle.entry(id.into()).or_insert(desk.now) > IDLE {
+                if self.may_go_back(desk, id, false) { return Some(self.goes_back(desk, id, false)); }
+                // What it has picked up is for those who have none.
+                if self.round == 0 && !self.swept && self.big() && have(&bag, SCAFFOLD) > SCAFFOLD_LEAST && have(&free, SCAFFOLD) == 0
+                    && self.hands.iter().any(|(b, h)| b != id && h.part.is_some() && desk.bots.get(b).is_some_and(|b| have(b.bag(), SCAFFOLD) < SCAFFOLD_LEAST))
+                    && let Some(c) = desk.stores.put(here) {
+                    let mut keep = without(&bag, &Goods::from([(SCAFFOLD.into(), have(&bag, SCAFFOLD))]));
+                    keep.insert(super::fish::ROD.into(), MINE);
+                    return Some(Hand { task: desk.task(), act: Act::Put { chest: c, keep }, part: None, chest: true });
+                }
+            }
             let wanted = self.parts.iter().enumerate().any(|(i, p)| (p.only.as_ref().is_some_and(|b| b != id) || !self.is_for(i, id) || p.no.iter().any(|b| b == id))
                 && p.need.as_ref().is_some_and(|n| n.iter().any(|(k, n)| have(&bag, k) > 0 && *n > have(&free, k) + p.by.as_ref().and_then(|o| desk.bots.get(&o.0)).map_or(0, |b| have(b.bag(), k)))));
             if (wanted || self.tidy.is_some()) && self.ours(&bag) && let Some(c) = desk.stores.put(here) { return Some(Hand { task: desk.task(), act: Act::Put { chest: c, keep: Goods::from([(super::fish::ROD.into(), MINE)]) }, part: None, chest: true }); }
@@ -383,12 +403,10 @@ impl Build {
         };
         let need = self.parts[i].need.clone().unwrap_or_default();
         let task = desk.task();
-        if self.round == 0 && !self.swept && self.big() && !self.cut.all && self.climbed.contains(id) && have(&free, SCAFFOLD) == 0 && !desk.stores.unknown()
-            && INSTEAD.iter().fold(have(&bag, SCAFFOLD), |n, k| n + have(&bag, k).saturating_sub(have(&need, k))) < SCAFFOLD_LEAST
-            && self.back.get(id).is_none_or(|t| desk.now - t > BACK_AGAIN) && !self.hands.values().any(Self::gets_steps_back) && self.parts.iter().any(Part::stands_whole) {
+        self.idle.remove(id);
+        if self.may_go_back(desk, id, true) && have(&free, SCAFFOLD) == 0 && !desk.stores.unknown() && INSTEAD.iter().fold(have(&bag, SCAFFOLD), |n, k| n + have(&bag, k).saturating_sub(have(&need, k))) < SCAFFOLD_LEAST {
             self.drop_part(id);
-            self.back.insert(id.into(), desk.now);
-            return Some(Hand { task, act: Act::Build { site: self.site.clone(), area: self.site.area, off: self.unfinished(), leave: false, steps: vec![] }, part: None, chest: false });
+            return Some(self.goes_back(desk, id, true));
         }
         let mut lacks = without(&need, &bag);
         // Without anything to climb with, some of it can't be reached.
@@ -439,6 +457,19 @@ impl Build {
     /// Out of dirt a bot walked across a castle to places that it couldn't climb up to, and back again, while two hundred steps stood about where
     /// everything was done. So it gets its own back from there. What isn't done yet is none of its business then.
     fn unfinished(&self) -> Vec<Area> { self.parts.iter().filter(|p| !p.stands_whole()).map(|p| p.area).collect() }
+    /// Nearly all of it lies on the ground floor, a hundred at a time at a castle, and after five minutes it's gone. Who has picked that up and still
+    /// has no dirt takes its steps away up there.
+    fn may_go_back(&self, desk: &Desk, id: &str, short: bool) -> bool {
+        self.round == 0 && !self.swept && self.big() && !self.cut.all && self.climbed.contains(id) && self.back.get(id).is_none_or(|b| desk.now - b.at > BACK_AGAIN || short && b.short && b.low)
+            && !self.hands.values().any(Self::gets_steps_back) && self.parts.iter().any(Part::stands_whole)
+    }
+    fn goes_back(&mut self, desk: &mut Desk, id: &str, short: bool) -> Hand {
+        let low = !self.back.get(id).is_some_and(|b| short && b.short && b.low && desk.now - b.at <= BACK_AGAIN);
+        self.back.insert(id.into(), Back { at: desk.now, short, low });
+        let mut area = self.site.area;
+        if low { area.max.y = area.max.y.min(self.site.want.keys().map(|p| p.y).min().unwrap_or(area.min.y) + GROUND_FLOOR); }
+        Hand { task: desk.task(), act: Act::Build { site: self.site.clone(), area, off: self.unfinished(), leave: false, steps: vec![] }, part: None, chest: false }
+    }
     fn gets_steps_back(h: &Hand) -> bool { h.part.is_none() && matches!(h.act, Act::Build { .. }) }
 
     /// Tiles where something is wrong become one part if they touch. Whoever climbs up to clear one of them puts scaffolding in
@@ -725,7 +756,11 @@ impl Job for Build {
         let mut acts = BTreeMap::new();
         let built = self.round > 0 || self.swept || (0..self.parts.len()).all(|i| self.settled(i, &got));
         for id in crew {
-            if self.hands.get(id).is_some_and(Self::gets_steps_back) && (built || have(desk.bots[id].bag(), SCAFFOLD) >= ENOUGH_BACK || self.back.get(id).is_some_and(|t| desk.now - t > LONGEST_BACK)) { self.hands.remove(id); }
+            if self.hands.get(id).is_some_and(Self::gets_steps_back) {
+                let back = self.back.get(id).copied().unwrap_or_default();
+                let enough = if back.short { have(desk.bots[id].bag(), SCAFFOLD) >= ENOUGH_BACK } else { desk.now - back.at > LONGEST_BACK / 2 && !self.open(desk.now, &got).is_empty() };
+                if built || enough || desk.now - back.at > if back.low { 2 * LONGEST_BACK } else { LONGEST_BACK } { self.hands.remove(id); }
+            }
             if !self.follow(desk, id) { if let Some(h) = self.choose(desk, id, crew.len()) { self.hands.insert(id.clone(), h); } }
             if let Some(h) = self.hands.get(id) {
                 let mut act = h.act.clone();
@@ -1235,7 +1270,7 @@ mod tests {
             assert_eq!(have(&desk.stores.all_free(), SCAFFOLD), 0);
             for (i, p) in b.parts.iter_mut().enumerate() { p.need = Some(if i < done { Goods::new() } else { let mut g = Goods::new(); for (_, w) in s.want.iter().filter(|(at, _)| p.area.has(**at)) { plus(&mut g, &Goods::from([(w.clone(), 1)])); } g }); }
             b.climbed = ids.iter().cloned().collect();
-            if dirt > 0 { b.back = ids.iter().map(|b| (b.clone(), 4500)).collect(); }
+            if dirt > 0 { b.back = ids.iter().map(|b| (b.clone(), Back { at: 4500, short: true, low: false })).collect(); }
             b.plan(desk, &ids);
             let back: Vec<&Hand> = b.hands.values().filter(|h| Build::gets_steps_back(h)).collect();
             assert_eq!(back.len(), if dirt > 0 { 0 } else { 1 }, "one of them, and not again right away");
