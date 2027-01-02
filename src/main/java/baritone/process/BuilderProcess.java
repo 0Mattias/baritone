@@ -480,6 +480,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final double NEAR_ENOUGH_TO_USE = 8; // and a few steps
     private static final int MAX_LEFT_OVER = 12; // to look for a way in to at a time
     private static final int MAX_TO_CHOOSE = 3;
+    private static final int MAX_HOLES_TOGETHER = 6; // closed in, with nothing but each other to go to
     private static final int MAX_LOOKS = 12; // at what would follow
     private static final int MAX_TICKS_ON_THE_WAY_IN = 400;
     private static final int MAX_TICKS_AT_THE_WAY_IN = 40;
@@ -6848,10 +6849,27 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     // left out, and then there's something all around it. at the tower of a castle he walked back and forth for a minute between both
     // sides of the wall, and went at it from below in the end. what he digs out there stays open
     private boolean isClosedInHole(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        // two logs on top of each other were open only to each other, and nobody went for them
+        Set<BetterBlockPos> holes = new LinkedHashSet<>();
+        holes.add(pos);
+        for (List<BetterBlockPos> next = List.of(pos); !next.isEmpty(); ) {
+            if (!next.stream().allMatch(hole -> isHole(bcc, hole))) {
+                return false;
+            }
+            next = next.stream().flatMap(hole -> Arrays.stream(Direction.values()).map(hole::relative))
+                    .filter(side -> !holes.contains(side) && MovementHelper.canWalkThrough(bcc.bsi, side.x, side.y, side.z, bcc.bsi.get0(side))).distinct().collect(Collectors.toList());
+            holes.addAll(next);
+            if (holes.size() > MAX_HOLES_TOGETHER) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean isHole(BuilderCalculationContext bcc, BetterBlockPos pos) {
         BlockState there = bcc.bsi.get0(pos);
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
-        return there.getBlock() instanceof AirBlock && desired != null && !(desired.getBlock() instanceof AirBlock) && carries(desired.getBlock()) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)
-                && Arrays.stream(Direction.values()).map(pos::relative).noneMatch(side -> MovementHelper.canWalkThrough(bcc.bsi, side.x, side.y, side.z, bcc.bsi.get0(side)));
+        return there.getBlock() instanceof AirBlock && desired != null && !(desired.getBlock() instanceof AirBlock) && carries(desired.getBlock()) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z);
     }
 
     private Map<Item, Integer> throwaways(int slots) {
