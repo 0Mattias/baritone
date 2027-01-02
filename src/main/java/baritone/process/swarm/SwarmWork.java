@@ -134,6 +134,12 @@ public final class SwarmWork {
          */
         public int left;
         /**
+         * Whether all of it is up and it takes down what they have climbed on, and how much of that still stands. Without what it
+         * puts there itself to get to it
+         */
+        public boolean tidies;
+        public int climbedOn;
+        /**
          * For farming: something lies there that has no room in its bag. For a chest: it has no room for all of it
          */
         public boolean full;
@@ -189,6 +195,10 @@ public final class SwarmWork {
     private static final int DONE_TICKS = 10;
     private static final int BLOCKED_TICKS = 60;
     private static final int STUCK_TICKS = 600;
+    // those steps may be in the tip of a tower, and it has to build its way up there first. half a minute was over just when it
+    // stood in front of the wall, and a minute when there were only a few left, all over the build. somebody else waited as long
+    // again, and then started from the ground too
+    private static final int STUCK_TIDYING_TICKS = 4 * STUCK_TICKS;
     // further away than this it is still coming
     private static final double NEAR = 8;
     // a game that stood still hears much at once. more than this is of no use to anybody
@@ -222,6 +232,7 @@ public final class SwarmWork {
     private Progress progress = new Progress();
     private int best;
     private int fewest;
+    private int fewestClimbedOn;
     private int before;
     private double nearest;
     private long bestAt;
@@ -424,6 +435,7 @@ public final class SwarmWork {
         this.progress = new Progress();
         this.best = Integer.MAX_VALUE;
         this.fewest = Integer.MAX_VALUE;
+        this.fewestClimbedOn = Integer.MAX_VALUE;
         this.before = Integer.MAX_VALUE;
         this.nearest = Double.MAX_VALUE;
         this.bestAt = now;
@@ -476,6 +488,10 @@ public final class SwarmWork {
             this.best = p.left;
             this.bestAt = now;
         }
+        if (p.counted && p.tidies && p.climbedOn < this.fewestClimbedOn) {
+            this.fewestClimbedOn = p.climbedOn;
+            this.bestAt = now;
+        }
         // more of a field gets ripe while it's there, so there's no telling how little will be left
         if (this.task.kind != SwarmTask.Kind.BUILD && p.counted) {
             if (p.left < this.before) {
@@ -526,7 +542,7 @@ public final class SwarmWork {
                 return how;
             }
         }
-        return now - this.bestAt >= STUCK_TICKS ? stuck(NO_WAY) : null;
+        return now - this.bestAt >= (p.tidies || !this.task.steps.isEmpty() ? STUCK_TIDYING_TICKS : STUCK_TICKS) ? stuck(NO_WAY) : null;
     }
 
     private void report(final long newest, final long now) {

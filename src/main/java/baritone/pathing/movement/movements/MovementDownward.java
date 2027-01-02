@@ -38,7 +38,7 @@ public class MovementDownward extends Movement {
     private int numTicks = 0;
 
     public MovementDownward(IBaritone baritone, BetterBlockPos start, BetterBlockPos end) {
-        super(baritone, start, end, new BetterBlockPos[]{end});
+        super(baritone, start, end, new BetterBlockPos[]{start.below()});
     }
 
     @Override
@@ -70,6 +70,32 @@ public class MovementDownward extends Movement {
         res.cost = cost(context, x, y, z);
         if (res.cost >= COST_INF && context.allowDownward) {
             dropOffLadder(context, x, y, z, res);
+            if (res.cost >= COST_INF) {
+                dropThrough(context, x, y, z, res);
+            }
+        }
+    }
+
+    /**
+     * Out of the block below us with nothing right under it, for the last ones of many that were climbed on
+     */
+    private static void dropThrough(CalculationContext context, int x, int y, int z, MutableMoveResult res) {
+        BlockState down = context.get(x, y - 1, z);
+        if (!context.dropsThrough(x, y - 1, z, down)) {
+            return;
+        }
+        for (int fall = 2; fall <= context.maxFallHeightNoWater && y - fall > context.minY; fall++) {
+            if (!MovementHelper.canWalkThrough(context, x, y - fall, z)) {
+                return;
+            }
+            BlockState onto = context.get(x, y - fall - 1, z);
+            if (MovementHelper.canWalkOn(context, x, y - fall - 1, z, onto)) {
+                if (!MovementHelper.isBetterNotSteppedOn(onto.getBlock()) && !MovementHelper.isBottomSlab(onto) && onto.getBlock() != Blocks.FARMLAND) {
+                    res.y = y - fall;
+                    res.cost = FALL_N_BLOCKS_COST[fall] + MovementHelper.getMiningDurationTicks(context, x, y - 1, z, down, false);
+                }
+                return;
+            }
         }
     }
 
@@ -114,6 +140,8 @@ public class MovementDownward extends Movement {
         Block downBlock = down.getBlock();
         if (downBlock == Blocks.LADDER || downBlock == Blocks.VINE || downBlock == Blocks.SCAFFOLDING) {
             return LADDER_DOWN_ONE_COST;
+        } else if (!context.digsDown(x, y - 1, z, down)) {
+            return COST_INF;
         } else {
             // we're standing on it, while it might be block falling, it'll be air by the time we get here in the movement
             return FALL_N_BLOCKS_COST[1] + MovementHelper.getMiningDurationTicks(context, x, y - 1, z, down, false);

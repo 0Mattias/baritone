@@ -17,19 +17,25 @@
 
 package baritone.process;
 
-import baritone.process.swarm.SwarmBox;
 import baritone.Baritone;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.pathing.goals.GoalYLevel;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.Rotation;
+import baritone.api.utils.RotationUtils;
 import baritone.api.utils.SettingsUtil;
+import baritone.api.utils.input.Input;
+import baritone.pathing.movement.MovementHelper;
+import baritone.process.swarm.SwarmBox;
 import baritone.utils.BaritoneProcessHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Walks a bot of a swarm to where it's told to be, see {@link SwarmProcess}. Unlike {@link CustomGoalProcess} it tells
- * whether it got there.
+ * whether it got there. Or takes away one block that it reaches from where it stands.
  */
 public final class SwarmWalkProcess extends BaritoneProcessHelper {
 
@@ -47,20 +53,36 @@ public final class SwarmWalkProcess extends BaritoneProcessHelper {
         PUSHED_ASIDE
     }
 
+    private static final int MAX_TICKS_TAKING = 100; // cobblestone by hand takes longer, and isn't worth it
+
     private State state = State.NONE;
     private Goal goal;
+    private BlockPos takes;
+    private int ticksTaking;
 
     public SwarmWalkProcess(final Baritone baritone) {
         super(baritone);
     }
 
     void walk(final Goal goal) {
+        this.takes = null;
         this.goal = goal;
+        this.state = State.GOING;
+    }
+
+    /**
+     * From right here, without a step
+     */
+    void take(final BlockPos pos) {
+        this.goal = null;
+        this.takes = pos;
+        this.ticksTaking = 0;
         this.state = State.GOING;
     }
 
     void drop() {
         this.goal = null;
+        this.takes = null;
         this.state = State.NONE;
     }
 
@@ -75,6 +97,9 @@ public final class SwarmWalkProcess extends BaritoneProcessHelper {
 
     @Override
     public PathingCommand onTick(final boolean calcFailed, final boolean isSafeToCancel) {
+        if (this.takes != null) {
+            return this.takesIt(isSafeToCancel);
+        }
         final Goal goal = this.goal;
         if (goal.isInGoal(ctx.playerFeet()) && goal.isInGoal(baritone.getPathingBehavior().pathStart())) {
             this.drop();
@@ -89,6 +114,23 @@ public final class SwarmWalkProcess extends BaritoneProcessHelper {
         return new PathingCommand(goal, PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH);
     }
 
+    private PathingCommand takesIt(final boolean isSafeToCancel) {
+        final BlockPos pos = this.takes;
+        final BlockState there = ctx.world().getBlockState(pos);
+        // on its way off one it came to stand on another, took that out, and fell from the top of a castle
+        final Rotation look = there.isAir() || SwarmGround.needsItUnderFoot(ctx, pos) ? null : RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance()).orElse(null);
+        if (look == null || ++this.ticksTaking > MAX_TICKS_TAKING) {
+            baritone.getInputOverrideHandler().clearAllKeys();
+            this.drop();
+            this.state = there.isAir() ? State.ARRIVED : State.NO_WAY;
+        } else if (isSafeToCancel) {
+            MovementHelper.switchToBestToolFor(ctx, there);
+            baritone.getLookBehavior().updateTarget(look, true);
+            baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, ctx.isLookingAt(pos));
+        }
+        return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+    }
+
     @Override
     public void onLostControl() {
         if (this.isActive()) {
@@ -99,7 +141,7 @@ public final class SwarmWalkProcess extends BaritoneProcessHelper {
 
     @Override
     public String displayName0() {
-        return "Swarm - walking to " + this.goal;
+        return this.takes != null ? "Swarm - taking away " + this.takes : "Swarm - walking to " + this.goal;
     }
 
     /**

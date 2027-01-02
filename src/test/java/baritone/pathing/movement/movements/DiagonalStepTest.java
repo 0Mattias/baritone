@@ -40,11 +40,13 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -161,6 +163,54 @@ public class DiagonalStepTest {
                 .updateState(new MovementState().setStatus(MovementStatus.WAITING));
         assertEquals(MovementStatus.RUNNING, state.getStatus());
         return state.getInputStates().getOrDefault(Input.SNEAK, false);
+    }
+
+    /**
+     * Round the corner of a wall high up, with nothing at the other corner. At a castle he stopped there to place a block, slid on
+     * off the last one, and fell 13 blocks
+     */
+    @Test
+    public void doesNotStopWhereHeWouldSlideOffTheCorner() {
+        TestWorld world = new TestWorld();
+        for (int x = 3; x <= 5; x++) {
+            world.set(x, 60, 5, Blocks.STONE.defaultBlockState());
+        }
+        world.set(6, 60, 6, Blocks.STONE.defaultBlockState());
+        world.set(5, 60, 6, Blocks.STONE.defaultBlockState());
+        world.set(5, 61, 6, Blocks.STONE.defaultBlockState());
+        world.set(5, 62, 6, Blocks.STONE.defaultBlockState());
+        world.standAt(6.23, 61, 5.7);
+        TestBaritone.set(Entity.class, world.player(), "blockPosition", new BlockPos(6, 61, 5));
+        MovementDiagonal corner = new MovementDiagonal(TestBaritone.with(world), new BetterBlockPos(5, 61, 5), Direction.SOUTH, Direction.EAST, 0);
+        MovementState running = new MovementState().setStatus(MovementStatus.RUNNING);
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0.05, -0.08, 0));
+        assertFalse("slides off it", corner.safeToCancel(running));
+        world.standAt(6.05, 61, 5.7);
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", Vec3.ZERO);
+        assertTrue("stands there", corner.safeToCancel(running));
+    }
+
+    /**
+     * Whoever asks lets go of the keys in the tick after that. So he takes one more step with them, and along the wall that
+     * goes all out over the hole. The same on slabs, where his feet are in the block below as soon as they are past the edge
+     */
+    @Test
+    public void countsTheStepThatHeStillTakes() {
+        for (Block floor : new Block[]{Blocks.STONE, Blocks.STONE_SLAB}) {
+            TestWorld world = new TestWorld();
+            world.set(5, 60, 5, floor.defaultBlockState());
+            world.set(6, 60, 6, floor.defaultBlockState());
+            for (int y = 60; y < 63; y++) {
+                world.set(5, y, 6, Blocks.STONE.defaultBlockState());
+            }
+            double height = floor == Blocks.STONE ? 61 : 60.5;
+            world.standAt(6.15, height, 5.7);
+            TestBaritone.set(Entity.class, world.player(), "blockPosition", BlockPos.containing(6.15, height, 5.7));
+            TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0.04, -0.08, 0));
+            MovementDiagonal corner = new MovementDiagonal(TestBaritone.with(world), new BetterBlockPos(5, 61, 5), Direction.SOUTH, Direction.EAST, 0);
+            assertFalse(floor + "", corner.safeToCancel(new MovementState().setStatus(MovementStatus.RUNNING)));
+            assertTrue("still on its way", corner.getValidPositions().contains(world.playerFeet()));
+        }
     }
 
     @Test
