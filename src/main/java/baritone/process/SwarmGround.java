@@ -1464,7 +1464,9 @@ final class SwarmGround implements SwarmWork.Ground {
                     final JsonObject what = new JsonObject();
                     what.addProperty("of", "build");
                     what.add("need", SwarmWork.goods(look.count.need()));
-                    what.addProperty("extra", look.count.extra() + look.count.open() + (look.plan.isLastLook() && this.room() > 0 ? (int) this.drops(look.plan).filter(drop -> !look.plan.isOutOfReach(drop, this::seen)).count() : 0));
+                    final int lying = look.plan.isLastLook() && this.room() > 0 ? (int) this.drops(look.plan).filter(drop -> !look.plan.isOutOfReach(drop, this::seen)).count() : 0;
+                    what.addProperty("extra", look.count.extra() + look.count.open() + lying);
+                    what.addProperty("lying", lying); // everybody sees those, so they can share them
                     if (look.plan.isLastLook()) {
                         what.add("steps", this.steps(look.plan));
                     }
