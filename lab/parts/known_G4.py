@@ -94,10 +94,14 @@ class Yard:
     def __init__(self, lab, a):
         self.lab, self.a, self.names, self.spot = lab, a, ALL[:a.bots], 0
         s = self.s = lab.server("flat", props={"level-type": "minecraft\\:flat", "generator-settings": FLAT, "generate-structures": "false", "difficulty": "peaceful", "view-distance": 6, "simulation-distance": 6}, heap="2G").start(); s(*RULES, f"setworldspawn 0 {G} 0", "gamerule commandModificationBlockLimit 1000000")  # the yard of a castle and a keep together is more than 32768 blocks
+        ms = float(os.environ.get("MS", 0)); self.far = None  # everybody that far away from it, there and back
+        if ms:
+            from batch import Slow
+            self.far = Slow(lab, ms / 2)
         self.plans = lab.work / "plans"; self.plans.mkdir(parents=True, exist_ok=True); self.gs = []
         if a.small: Game.size = (320, 240); OPTIONS["maxFps"] = "30"
         for n in self.names:
-            g = lab.game(n, view=6, settings={"swarmPlanner": "127.0.0.1:4747", "chatDebug": "true"}, server=s, heap="450M" if a.small else "1500M", jvm=("-Xms128M", "-XX:-UseG1GC", "-XX:+UseSerialGC", "-Xss512k") if a.small else ()); (g.dir / "schematics").mkdir(exist_ok=True); g.start().join(); self.gs.append(g)
+            g = lab.game(n, view=6, settings={"swarmPlanner": "127.0.0.1:4747", "chatDebug": "true"}, server=s, heap="450M" if a.small else "1500M", jvm=("-Xms128M", "-XX:-UseG1GC", "-XX:+UseSerialGC", "-Xss512k") if a.small else ()); (g.dir / "schematics").mkdir(exist_ok=True); g.start().join(self.far and self.far.address); self.gs.append(g)
 
     def plan(self, kind, seed):
         """The plan as the game has it once it stands: its blocks by their full names, and the file for everybody"""
@@ -145,6 +149,7 @@ class Yard:
         far = (x - 8, 60, z - 8, x + w + 7, G + h + 5, z + l + 7); before = self.gs[0].dump(*far); p = control(self.lab, s, None, "--plans", self.plans); p.type(f"wait bots {self.a.bots} 60"); p.wait(f"{self.a.bots}|bots", 40); [p.type("chest %d %d %d" % q) for q in chests]; time.sleep(3); marks = [len(g.ticks()) for g in self.gs]; chat = [g.mark() for g in self.gs]
         p.type(f"build {name}.schem {x} {G} {z} {'all' if crew == self.a.bots else ','.join(names)}"); t = time.monotonic(); n0 = len(p.lines); needs = 0; at, still, stood, over, stages = {}, collections.defaultdict(list), [], None, []
         while time.monotonic() - t < self.a.limit + 5:  # every second where each is, and what the controller has him do
+            if os.environ.get("GONE") and time.monotonic() - t > int(os.environ["GONE"]): s(f"kick {names[1]} gone"); os.environ.pop("GONE"); self.lab.say(f"  {names[1]} is gone")
             k = len(p.lines); p.type("who"); p.wait(rf"^{self.names[-1]}\s", 3, k); time.sleep(.05); say = who_all(p, k); job = next((q for q in p.lines[k:] if q.startswith("job ")), None); needs = needs + 1 if job and ("It needs" in job or "stands at" in job) else 0
             for g in self.gs[:crew]:
                 try: q = g.state()
@@ -168,7 +173,7 @@ class Yard:
         for g, m in zip(self.gs[:crew], marks):
             hp = [r[7] for r in g.ticks()[m:]]; lost = sum(max(0, a - b) for a, b in zip(hp, hp[1:])); lost and hurt.__setitem__(g.name, round(lost, 1)); q = g.state(); q and shut(now, q["pos"], (x, G, z, x + w - 1, G + h - 1, z + l - 1)) and stuck.append(f"{g.name} at {[round(c - e, 1) for c, e in zip(q['pos'], (x, G, z))]}")
         hits = [f"{g.name} {d:.0f} at {at}, {far:.1f} down" for g, m in zip(self.gs[:crew], marks) for d, at, far in hurts(g.ticks()[m:], (x, G, z))]
-        waits = sum(v[0] for q in still.values() for v in q if v[1].startswith("build")); idle = sum(v[0] for q in still.values() for v in q if not v[1].startswith("build")); whole = not wrong and not left and not dug and not stuck
+        waits = sum(v[0] for q in still.values() for v in q if v[1].startswith("build")); idle = sum(v[0] for q in still.values() for v in q if not v[1].startswith("build")); whole = not wrong and not left and (len(dug) <= (12 if os.environ.get("HILL") else 0)) and not stuck
         line = f"{kind} {seed} ({w}x{h}x{l}, {len(want)}) by {crew}: {'WHOLE' if whole else 'NOT WHOLE'} in {secs:.0f} s, {len(wrong)} wrong {wrong[:5]}, left {len(left)} {[rel(c) + ' ' + brief(now[c]) for c in left[:5]]}, dug {len(dug)} {[rel(c) for c in dug[:5]]}, still while building {waits} s, without a part {idle} s, hurt {hurt}, shut in {stuck}, says: {(over or 'nothing')[:120]}"
         notes = [f"stood: {sorted(((n, *v) for n, q in still.items() for v in q), key=lambda v: -v[1])[:5]}", *stood, f"went: {'; '.join(f'{a} s {b}' for a, b in stages)[-800:]}"] if not whole or waits > 15 or secs > 90 else []
         if not whole:

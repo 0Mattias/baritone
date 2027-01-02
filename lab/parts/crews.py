@@ -12,9 +12,11 @@ class Yard(G4.Yard):
 
 
 def run(lab, more):
-    p = argparse.ArgumentParser(); p.add_argument("--kinds", default="hall,keep"); p.add_argument("--crews", default="4"); p.add_argument("--bots", type=int, default=4); p.add_argument("--limit", type=int, default=1500); p.add_argument("--n", type=int, default=1); p.add_argument("--small", action="store_true"); p.add_argument("--stock", action="store_true"); p.add_argument("--hill", action="store_true"); a = p.parse_args(more)
+    p = argparse.ArgumentParser(); p.add_argument("--kinds", default="hall,keep"); p.add_argument("--crews", default="4"); p.add_argument("--bots", type=int, default=4); p.add_argument("--limit", type=int, default=1500); p.add_argument("--n", type=int, default=1); p.add_argument("--small", action="store_true"); p.add_argument("--stock", action="store_true"); p.add_argument("--hill", action="store_true"); p.add_argument("--ms", help="how far away the server is, there and back"); p.add_argument("--gone", help="so many seconds into it one of them is kicked"); a = p.parse_args(more)
     if a.stock: os.environ["STOCK"] = "1"
     if a.hill: os.environ["HILL"] = "1"
+    if a.ms: os.environ["MS"] = a.ms
+    if a.gone: os.environ["GONE"] = a.gone
     for k in BIG: G4.KINDS[k] = lambda seed, k=k: whole(k)
     y = Yard(lab, a); runs = []
     for _ in range(a.n):
