@@ -18,6 +18,7 @@
 pluginManagement {
     repositories {
         mavenLocal()
+        mavenCentral()
         maven {
             name = 'WagYourMaven'
             url = 'https://maven.wagyourtail.xyz/snapshots'
@@ -30,7 +31,6 @@ pluginManagement {
             name = 'FabricMaven'
             url = 'https://maven.fabricmc.net/'
         }
-        mavenCentral()
         gradlePluginPortal() {
             content {
                 excludeGroup "org.apache.logging.log4j"

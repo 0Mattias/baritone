@@ -964,6 +964,9 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Entity.class, other, "position", new Vec3(x, y, z));
         TestBaritone.set(Entity.class, other, "blockPosition", BlockPos.containing(x, y, z));
         TestBaritone.set(Entity.class, other, "bb", new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3));
+        other.xo = x;
+        other.yo = y;
+        other.zo = z;
         players.add(other);
     }
 

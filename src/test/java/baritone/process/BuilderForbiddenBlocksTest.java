@@ -206,6 +206,7 @@ public class BuilderForbiddenBlocksTest {
         TestBaritone.set(BuilderCalculationContext.class, bcc, "originX", 0);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "originY", 64);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "originZ", 0);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "standingAbout", Collections.emptyList());
         return bcc;
     }
 
@@ -378,6 +379,41 @@ public class BuilderForbiddenBlocksTest {
         assertEquals(40, costOfPlacing(clear(world), true), 0);
         assertEquals("a block of the build itself", 0, costOfPlacing(start(world, row(Blocks.OAK_PLANKS)), false), 0);
         assertEquals("one that we lack", ActionCosts.COST_INF, costOfPlacing(start(world, row(Blocks.GLASS)), false), 0);
+    }
+
+    /**
+     * All four of them stood on the flags of a castle for good, as the tip of a flagpole was a fence nobody climbs back over
+     */
+    @Test
+    public void aFlagpoleIsNoFence() {
+        BlockState fence = Blocks.SPRUCE_FENCE.defaultBlockState();
+        assertTrue(BuilderProcess.keepsPeopleOff(fence, Blocks.STONE.defaultBlockState()));
+        assertTrue(BuilderProcess.keepsPeopleOff(Blocks.COBBLESTONE_WALL.defaultBlockState(), Blocks.AIR.defaultBlockState()));
+        assertFalse(BuilderProcess.keepsPeopleOff(fence, fence));
+        assertFalse(BuilderProcess.keepsPeopleOff(Blocks.OAK_PLANKS.defaultBlockState(), fence));
+    }
+
+    /**
+     * At the foot of a castle's tower he walked up over the one that was still missing, and dug his way to it from below later on
+     */
+    @Test
+    public void doesNotWalkItsWayOverWhatIsMissing() {
+        for (boolean below : new boolean[]{false, true}) {
+            BuilderCalculationContext bcc = start(new World(row(below ? Blocks.OAK_PLANKS : Blocks.AIR), row(Blocks.AIR)), row(Blocks.OAK_PLANKS), row(Blocks.OAK_PLANKS));
+            costOfPlacing(bcc, true);
+            assertEquals(below ? 0 : 40, bcc.costOfPlacingAhead(0, 65, 0, Blocks.AIR.defaultBlockState()), 0);
+            assertEquals("up a pillar that comes on our way", 0, bcc.costOfPlacingAt(0, 65, 0, Blocks.AIR.defaultBlockState()), 0);
+        }
+    }
+
+    /**
+     * Further up nobody digs through the ground for it. He looked twice as long for a way at every wall, and left more steps behind
+     */
+    @Test
+    public void onlyTheFootOfItIsGotAtThroughTheGround() {
+        BuilderCalculationContext bcc = start(new World(row(Blocks.OAK_PLANKS), row(Blocks.AIR), row(Blocks.AIR)), row(Blocks.OAK_PLANKS), row(Blocks.OAK_PLANKS), row(Blocks.OAK_PLANKS));
+        costOfPlacing(bcc, true);
+        assertEquals(0, bcc.costOfPlacingAhead(0, 66, 0, Blocks.AIR.defaultBlockState()), 0);
     }
 
     /**
