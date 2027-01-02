@@ -1334,6 +1334,15 @@ mod tests {
             }
             assert_eq!(ways.iter().any(|w| !w.1), digs, "{ways:?}");
             assert_eq!(ways[0].0.y == at.y, high > 4, "first beside where it is: {ways:?}");
+            assert!(ways.iter().all(|w| w.0.y != at.y || s.area.covers(w.0)), "and not out into the air: {ways:?}");
+            // and from where it stands beside it already
+            let m = &mut y.boss;
+            let bot = m.bots.get_mut(&id).unwrap();
+            (bot.order, bot.state.as_mut().unwrap().at) = (None, Pos { x: s.area.max.x + 5, ..at });
+            let mut acts = BTreeMap::new();
+            m.park(100, &[id.clone()], &mut acts);
+            let Act::Go { to, .. } = acts.remove(&id).expect("it goes").2 else { panic!() };
+            assert_eq!(to.x < s.area.max.x + 5, high > 4, "{to:?}");
             assert!(ways.iter().any(|w| w.0.y == s.area.min.y), "and down, if there is a way: {ways:?}");
         }
     }

@@ -132,6 +132,8 @@ impl Desk<'_> {
     }
 }
 /// As far as a bot is sure to have the land loaded.
+/// How far beside a building somebody high up may have gone on its own steps.
+const FAR_UP_THERE: i32 = 12;
 /// Nobody goes down further than this for a moment without work.
 const STAY_UP: i32 = 4;
 /// At a small build the next part is ready in a few seconds. Two climbed down from a roof, which took as long, and up again.
@@ -417,7 +419,10 @@ impl Boss {
             let p = bot.at();
             let Some((g, soon, big)) = grounds.iter().find(|g| g.0.grow(1, 2, 3).has(p)) else {
                 if shoo.contains(&b) {
-                    let to = p.add(3, 0, 3);
+                    // One stood beside the top of a round tower, and each step aside was a longer bridge out into the air, eight blocks in
+                    // the end. So high up it's towards the building.
+                    let high = grounds.iter().find(|g| g.2 && p.y > g.0.min.y + STAY_UP && g.0.grow(FAR_UP_THERE, 2, 3).has(p)).map(|g| g.0.middle());
+                    let to = high.map_or(p.add(3, 0, 3), |m| if (m.x - p.x).abs() > (m.z - p.z).abs() { p.add(3 * (m.x - p.x).signum(), 0, 0) } else { p.add(0, 0, 3 * (m.z - p.z).signum()) });
                     let gently = bot.order.as_ref().is_none_or(|o| o.act != Act::Go { to, near: 1, gently: true });
                     self.next += 1;
                     acts.insert(b.clone(), (0, self.next, Act::Go { to, near: 1, gently }));
@@ -432,7 +437,12 @@ impl Boss {
             out.sort_by_key(|o| o.0);
             // High up it only has to step aside. One of them was sent down to the ground from there, and dug its way through eight blocks of a keep's wall.
             let high = *big && p.y > g.min.y + STAY_UP;
-            if high { out.splice(0..0, [(3, 0), (-3, 0), (0, 3), (0, -3)].map(|(x, z)| (0, p.add(x, 0, z)))); }
+            if high {
+                let m = g.middle();
+                let mut beside: Vec<Pos> = [(3, 0), (-3, 0), (0, 3), (0, -3)].map(|(x, z)| p.add(x, 0, z)).into_iter().filter(|q| g.covers(*q)).collect();
+                beside.sort_by_key(|q| q.flat(Pos { y: q.y, ..m }) as i64);
+                out.splice(0..0, beside.into_iter().map(|q| (0, q)));
+            }
             // Off the nearest side, or the next one if there was no way to the last. Somebody's house may stand there, so nothing gets
             // broken before all four have been tried.
             let last = bot.order.as_ref().and_then(|o| if let Act::Go { to, near: 1, gently } = o.act { out.iter().position(|(_, q)| *q == to).map(|i| (i, gently)) } else { None });
