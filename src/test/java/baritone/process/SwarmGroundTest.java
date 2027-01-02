@@ -1054,6 +1054,27 @@ public class SwarmGroundTest {
         assertEquals("" + costs, 4 * costs.get(0), costs.get(1), 0);
     }
 
+    /**
+     * To a room that was closed it looked for a way all over the land, for ten seconds each time, and then went up somewhere on the outside
+     */
+    @Test
+    public void looksForAWayToItsWorkOnlyAroundThere() {
+        this.castle(12);
+        final SwarmTask task = SwarmTask.build("x", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, List.of(new int[]{8, 66, 8}));
+        this.yard.put(8, 66, 8, Blocks.DIRT);
+        this.yard.stand(1, 64, 1);
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(task);
+        this.builderTick(false);
+        final CalculationContext near = this.builder.new BuilderCalculationContext();
+        assertFalse(near.isTooFarOff(-17, 32));
+        assertTrue(near.isTooFarOff(-18, 8));
+        assertTrue(near.isTooFarOff(8, 33));
+        this.yard.stand(40, 64, 8);
+        assertFalse("it has to get there first", this.builder.new BuilderCalculationContext().isTooFarOff(41, 8));
+    }
+
     private void goes(final Goal goal, final BetterBlockPos to) {
         final PathExecutor path = TestBaritone.allocate(PathExecutor.class);
         final IPath way = (IPath) Proxy.newProxyInstance(IPath.class.getClassLoader(), new Class<?>[]{IPath.class}, (proxy, method, args) -> switch (method.getName()) {

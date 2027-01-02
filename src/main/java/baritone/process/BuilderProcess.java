@@ -173,6 +173,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int TURNED_PER_TICK = 4;
     private static final int TURNED_TICKS = 40;
     private static final int TURNED_STANDS = 12;
+    private static final int FAR_OFF = 16;
     private static final double OPENS_AGAIN = 4; // the last steps lie all over a keep, and on their way from one to the next they went down through floor after floor. somebody had to come back to each of those holes
     private static final int IN_VAIN_TICKS = 400;
     private static final int MAX_AT_ONCE = 8;
@@ -8225,6 +8226,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final LongOpenHashSet steps = new LongOpenHashSet(); // those of dirt go like any other
         private LongOpenHashSet leaves; // the room we're in, when it's about to be closed. what we'd climb on in there would stay
         private boolean leavesAtTheBottom; // not even when there's no other way than through the wall, as there's one that takes nothing to climb on
+        private final AABB around; // where its ways go. to a room that was closed it looked for one all over the land, for ten seconds and more, and went up somewhere in the end
         private final List<AABB> standingAbout; // with a friend's shoulder in it nothing can be placed there. it hopped on that spot for minutes
 
         public BuilderCalculationContext() {
@@ -8237,6 +8239,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.originX = origin.getX();
             this.originY = origin.getY();
             this.originZ = origin.getZ();
+            AABB all = new AABB(originX, Integer.MIN_VALUE, originZ, originX + schematic.widthX(), Integer.MAX_VALUE, originZ + schematic.lengthZ()).inflate(FAR_OFF, 0, FAR_OFF);
+            this.around = part && all.contains(Vec3.atCenterOf(ctx.playerFeet())) ? all : null;
             this.mayBreakKept = BuilderProcess.this.mayBreakKept;
             // up to the roof through the last hole and the ceiling, that would only be the next one
             this.keepsAll = closesFromOutside && !mayBreakKept;
@@ -8424,6 +8428,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         @Override
         public boolean dropsThrough(int x, int y, int z, BlockState current) {
             return dropsThrough && (current.getBlock() instanceof AirBlock || isThrowawayInTheWay(current, getSchematic(x, y, z, current)) && others.stream().noneMatch(other -> SwarmGround.standsOn(other, new BlockPos(x, y, z))));
+        }
+
+        @Override
+        public boolean isTooFarOff(int x, int z) {
+            return around != null && !around.contains(x + 0.5, 0, z + 0.5);
         }
 
         @Override

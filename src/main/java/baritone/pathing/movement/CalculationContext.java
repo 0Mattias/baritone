@@ -381,6 +381,13 @@ public class CalculationContext {
         return swarmLimits != null;
     }
 
+    /**
+     * Whether a way to its work, which is near, never goes that far off
+     */
+    public boolean isTooFarOff(int x, int z) {
+        return false;
+    }
+
     public final boolean mayPlaceAt(int x, int y, int z) {
         return (refused == null || !refused.contains(x, y, z)) && (swarmLimits == null || swarmLimits.mayPlace(x, y, z));
     }
