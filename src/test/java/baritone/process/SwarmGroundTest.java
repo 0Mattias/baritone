@@ -2806,6 +2806,37 @@ public class SwarmGroundTest {
     }
 
     /**
+     * The place beside the door was somebody else's, and with a block in its hand it took the click on the door for one that
+     * puts a block there. So it never opened it
+     */
+    @Test
+    public void opensTheDoorWithABlockInItsHand() {
+        this.fill(LEFT);
+        this.yard.put(4, 64, 0, Blocks.OAK_DOOR);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        final IPlayerContext old = this.yard.baritone.getPlayerContext();
+        final IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> method.getName().equals("objectMouseOver")
+                ? new BlockHitResult(new Vec3(4.5, 64.5, 0), Direction.NORTH, new BlockPos(4, 64, 0), false) : method.invoke(old, args));
+        TestBaritone.set(Baritone.class, this.yard.baritone, "playerContext", ctx);
+        final SwarmProcess swarm = new SwarmProcess(this.yard.baritone);
+        TestBaritone.set(Baritone.class, this.yard.baritone, "swarmProcess", swarm);
+        final SwarmGround its = (SwarmGround) TestBaritone.get(SwarmProcess.class, swarm, "ground");
+        final SwarmTask all = build(LEFT);
+        final SwarmTask task = SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(new SwarmBox(4, 64, -1, 4, 66, -1)), false, List.of());
+        assertNull(its.begin(task));
+        await(() -> {
+            its.tick();
+            return its.look(task).counted;
+        });
+        this.yard.baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, true);
+        swarm.guardClicks();
+        assertTrue("stands in front of it", this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT));
+        this.yard.baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true); // then it does put one there
+        swarm.guardClicks();
+        assertFalse(this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT));
+    }
+
+    /**
      * The last fence of a bridge, that nobody gets to from inside because there is no inside. After two seconds it found a way,
      * forgot it as soon as it was on it, and so on, until somebody took the part away from it
      */
