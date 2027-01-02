@@ -139,7 +139,7 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
                     continue;
                 }
                 // maxY is the highest block there can be, and we can stand on top of that
-                if (calcContext.isTooFarOff(newX, newZ) || currentNode.y + moves.yOffset > maxY + 1 || currentNode.y + moves.yOffset < minY) {
+                if (calcContext.isTooFarOff(newX, currentNode.y + moves.yOffset, newZ) || currentNode.y + moves.yOffset > maxY + 1 || currentNode.y + moves.yOffset < minY) {
                     continue;
                 }
                 res.reset();
