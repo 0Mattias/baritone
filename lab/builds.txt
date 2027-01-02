@@ -348,3 +348,10 @@ i60 ab658d49754ee105bb21f170339718c8b20b20fa claude/fork-next-40: group 39 and t
 i62 9994518721fabf73c640c30614c854ce8dcf946f claude/fork-next-40-diagnosis: group 40 whole, and says why there is no way at all
 i63 195b1e2a8691ae498e9bbefcfe1a9d5cfa06e619 claude/fork-next-40: digs out where it is shut in, keeps what it knows of the ways, tells of the steps beside the build
 i64 8ef9726590059aaf303651c40fc986df838140bb claude/fork-next-40-diagnosis-2: group 40 with the last two mends, and says why it stands there
+i65 0107d159c1c1dd5e4879db374e2a447823890955 claude/second-look-38: groups 37 and 38 as the review has closed them
+i65.1.21.5 ca2cb2548961d68ca68ee3bf1320f2ad581663d0 1.21.5 claude/second-look-38-1.21.5: groups 37 and 38 as the review has closed them
+i65.1.21.8 d2d89db722f9c835aa674988f99bbda3239aeaa5 1.21.8 claude/second-look-38-1.21.8: groups 37 and 38 as the review has closed them
+i65.1.21.10 a8312405959ea890379fd6dea32cfbf6af531ea2 1.21.10 claude/second-look-38-1.21.10: groups 37 and 38 as the review has closed them
+i65.1.21.11 099b783ae63289b3738b0eee720356ed309dee3e 1.21.11 claude/second-look-38-1.21.11: groups 37 and 38 as the review has closed them
+i65.26.1 98c5cbe06d1f334aa601283df9ca6a618fc2ed0c 26.1.2 claude/second-look-38-26.1: groups 37 and 38 as the review has closed them
+i65.26.2 a6c982d1d83d4c640235c2f81fe7a4d3814194c6 26.2 claude/second-look-38-26.2: groups 37 and 38 as the review has closed them
