@@ -123,6 +123,7 @@ class Yard:
                 v = math.ceil(v * self.share) + 2
                 while v > 0: things.append(f"{k} {min(v, 64)}"); v -= 64
             s(f"clear {n}", f"effect give {n} instant_health 1 10 true"); n in names and s(*(f"item replace entity {n} {'hotbar.' + str(i) if i < 9 else 'inventory.' + str(i - 9)} with {t}" for i, t in enumerate(things[:36])))
+        if os.environ.get("FOOD"): s("difficulty normal", *(f"item replace entity {n} inventory.26 with bread 32" for n in names), *(f"effect clear {n}" for n in names))  # nobody heals by itself, as it is in a real world
         chests = []
         if os.environ.get("STOCK"):  # all of it lies in chests beside the site, and nobody has more than tools and some dirt
             stacks = [f"{k} {min(64, m - i)}" for k, v in sorted([*need.items(), ("dirt", 190)], key=lambda q: -q[1]) for m in [v + 2] for i in range(0, m, 64)]
@@ -169,12 +170,12 @@ class Yard:
         now = self.gs[0].dump(*far); inside = lambda c: 0 <= c[0] - x < w and 0 <= c[1] - G < h and 0 <= c[2] - z < l; rel = lambda c: f"{c[0] - x},{c[1] - G},{c[2] - z}"
         wrong = [f"{rel(c)} {brief(now[c])} for {brief(want.get((c[0] - x, c[1] - G, c[2] - z), 'air'))}" for c in now if inside(c) and now[c] != want.get((c[0] - x, c[1] - G, c[2] - z), "air")]
         out = [c for c in now if not inside(c) and now[c] != before[c] and c not in chests]; dug = [c for c in out if before[c] != "air"]; left = [c for c in out if before[c] == "air"]
-        hurt = {}; stuck = []
+        hurt = {}; stuck = []; low = {}
         for g, m in zip(self.gs[:crew], marks):
-            hp = [r[7] for r in g.ticks()[m:]]; lost = sum(max(0, a - b) for a, b in zip(hp, hp[1:])); lost and hurt.__setitem__(g.name, round(lost, 1)); q = g.state(); q and shut(now, q["pos"], (x, G, z, x + w - 1, G + h - 1, z + l - 1)) and stuck.append(f"{g.name} at {[round(c - e, 1) for c, e in zip(q['pos'], (x, G, z))]}")
+            hp = [r[7] for r in g.ticks()[m:]]; lost = sum(max(0, a - b) for a, b in zip(hp, hp[1:])); lost and hurt.__setitem__(g.name, round(lost, 1)); low[g.name] = round(min(hp, default=20), 1); q = g.state(); q and shut(now, q["pos"], (x, G, z, x + w - 1, G + h - 1, z + l - 1)) and stuck.append(f"{g.name} at {[round(c - e, 1) for c, e in zip(q['pos'], (x, G, z))]}")
         hits = [f"{g.name} {d:.0f} at {at}, {far:.1f} down" for g, m in zip(self.gs[:crew], marks) for d, at, far in hurts(g.ticks()[m:], (x, G, z))]
         waits = sum(v[0] for q in still.values() for v in q if v[1].startswith("build")); idle = sum(v[0] for q in still.values() for v in q if not v[1].startswith("build")); whole = not wrong and not left and (len(dug) <= (12 if os.environ.get("HILL") else 0)) and not stuck
-        line = f"{kind} {seed} ({w}x{h}x{l}, {len(want)}) by {crew}: {'WHOLE' if whole else 'NOT WHOLE'} in {secs:.0f} s, {len(wrong)} wrong {wrong[:5]}, left {len(left)} {[rel(c) + ' ' + brief(now[c]) for c in left[:5]]}, dug {len(dug)} {[rel(c) for c in dug[:5]]}, still while building {waits} s, without a part {idle} s, hurt {hurt}, shut in {stuck}, says: {(over or 'nothing')[:120]}"
+        line = f"{kind} {seed} ({w}x{h}x{l}, {len(want)}) by {crew}: {'WHOLE' if whole else 'NOT WHOLE'} in {secs:.0f} s, {len(wrong)} wrong {wrong[:5]}, left {len(left)} {[rel(c) + ' ' + brief(now[c]) for c in left[:5]]}, dug {len(dug)} {[rel(c) for c in dug[:5]]}, still while building {waits} s, without a part {idle} s, hurt {hurt}, least health {low}, shut in {stuck}, says: {(over or 'nothing')[:120]}"
         notes = [f"stood: {sorted(((n, *v) for n, q in still.items() for v in q), key=lambda v: -v[1])[:5]}", *stood, f"went: {'; '.join(f'{a} s {b}' for a, b in stages)[-800:]}"] if not whole or waits > 15 or secs > 90 else []
         if not whole:
             for g in self.gs[:crew]:
